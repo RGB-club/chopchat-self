@@ -4,6 +4,12 @@ Run the ChopChat knowledge chat on your own hardware. The community knowledge
 base (RAG) is **pulled** from our hosted version on a schedule — you never run
 the scraping or embedding pipeline yourself.
 
+The whole system is **free** — the stack, the Qdrant snapshot updates, the
+Wizard in your IDE. The only requirement is a (free) registered account: your
+API key (`nak_td_…`) meters the snapshot pulls and unlocks the hosted
+Wizard. This keeps the redistribution inside our terms and lets us rate-limit
+and revoke abuse.
+
 ```
 ┌────────────────────────────────────────────────────────────────────┐
 │  your machine (docker compose)                                     │
@@ -65,13 +71,17 @@ editor assistant.
 
 - **Hosted (default)** — point your MCP client at
   `https://chopchat.ai/mcp` (Streamable HTTP) and authenticate with your
-  `nak_td_…` API key. See [docs/api-key.md](docs/api-key.md).
+  `nak_td_…` API key (free account required; metered per key).
+  See [docs/api-key.md](docs/api-key.md).
 - **Installable stdio client** — for clients without remote-MCP support:
   [justrtfm-ai/chopchat-wizard](https://github.com/justrtfm-ai/chopchat-wizard)
-  (`uvx chopchat-wizard` with your `nak_td_…` key in `CHOPCHAT_API_KEY`).
+  (`uvx chopchat-wizard` with your `nak_td_…` key in `CHOPCHAT_API_KEY`) —
+  same key, same account.
 - **Self-hosted (optional profile)** —
   `docker compose --profile wizard up -d` adds the wizard service against your
-  local Qdrant: `http://localhost:8001/mcp`, open while no API keys exist
+  local Qdrant: `http://localhost:8001/mcp`. It serves the snapshots your
+  `kb-sync` agent already pulled with your key — no hosted access at query
+  time, and locally it stays open while no API keys exist
   (see the `WIZARD_*` entries in `.env.example`).
 
 Either way the tool is one thing: `search_community_knowledge` — semantic

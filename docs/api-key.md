@@ -32,5 +32,14 @@ you issue a new key.
 ## What the key is NOT for
 
 - Redistributing snapshots or their contents to third parties.
-- Query access from third-party MCPs (a dedicated knowledge API/MCP comes
-  later and will use the same account system).
+- Sharing keys between users or reselling access (each user registers their
+  own free account).
+
+## What the key IS for
+
+- Snapshot pulls (`kb-sync`) and the **Wizard** — the knowledge-only MCP for
+  IDE agents. The hosted Wizard (`https://chopchat.ai/mcp`) and the
+  [chopchat-wizard](https://github.com/justrtfm-ai/chopchat-wizard) stdio tool
+  use the same account system and the same key; queries are metered per key.
+- Self-hosted Wizard queries hit your **local** Qdrant (the snapshots you
+  already pulled) — no hosted access at query time.
