@@ -112,6 +112,36 @@ services:
     networks:
       - stack
 
+  # ── ChopChat Wizard (knowledge-only MCP, optional profile) ─────────────────
+  # IDE agents (VS Code, Claude Code, Cursor, ...) get the same community
+  # knowledge the chat uses — deliberately NO patch-editing tooling.
+  #   Streamable HTTP:  http://localhost:8001/mcp   (open while no API keys exist)
+  #   stdio proxy:      docker compose --profile wizard run --rm wizard \
+  #                       python -m pipeline.api.mcp_server \
+  #                       --gateway-url http://wizard:8001 --name chopchat-wizard
+  # Enable:  docker compose --profile wizard up -d
+  # (requires the knowledge-gateway image — see WIZARD_IMAGE in .env.example)
+  wizard:
+    image: ${WIZARD_IMAGE:-ghcr.io/justrtfm-ai/knowledge-gateway:v0.1}
+    container_name: chopchat-wizard
+    restart: unless-stopped
+    profiles: ["wizard"]
+    environment:
+      WIZARD_NAME:                 "chopchat-wizard"
+      QDRANT_URL:                  "http://qdrant:6333"
+      EMBEDDING_BASE_URL:          "http://ollama:11434"
+      EMBEDDING_MODEL:             "${KNOWLEDGE_EMBEDDING_MODEL:-nomic-embed-text}"
+      KNOWLEDGE_DEFAULT_COLLECTION: "td_knowledge"
+      KNOWLEDGE_ALLOW_ANONYMOUS:   "${WIZARD_ALLOW_ANONYMOUS:-1}"
+      KNOWLEDGE_ANONYMOUS_DAILY_QUOTA: "${WIZARD_DAILY_QUOTA:-0}"
+      ATTRIBUTION_DB_PATH:         "/data/attribution.db"
+    ports:
+      - "${WIZARD_PORT:-8001}:8001"
+    volumes:
+      - wizard_state:/data
+    networks:
+      - stack
+
   # ── Studio profile: scaled OWUI backends ──────────────────────────────────
   # Config (db name/user/password) comes from .env.studio via env_file.
   # These services start only with: docker compose --profile studio up -d

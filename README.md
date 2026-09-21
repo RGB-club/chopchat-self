@@ -55,6 +55,25 @@ services. That's the point.
 | [docs/studio-scaling.md](docs/studio-scaling.md) | Postgres/Redis profile, multi-instance, SQLite→Postgres upgrade |
 | [agent/](agent/) | kb-sync agent source, tests, image build |
 
+## ChopChat Wizard — knowledge in your IDE
+
+The **ChopChat Wizard** gives IDE agents (VS Code, Claude Code, Cursor, …) the
+same community knowledge the chat uses — as a slim, knowledge-only MCP.
+Deliberately **no patch-editing tooling**: it composes with any other MCP
+(such as editor MCPs) or works on its own, and never pretends to be a full
+editor assistant.
+
+- **Hosted (default)** — point your MCP client at
+  `https://chopchat.ai/mcp` (Streamable HTTP) and authenticate with your
+  `nak_td_…` API key. See [docs/api-key.md](docs/api-key.md).
+- **Self-hosted (optional profile)** —
+  `docker compose --profile wizard up -d` adds the wizard service against your
+  local Qdrant: `http://localhost:8001/mcp`, open while no API keys exist
+  (see the `WIZARD_*` entries in `.env.example`).
+
+Either way the tool is one thing: `search_community_knowledge` — semantic
+search with source metadata and community attribution.
+
 ## What the sync agent does
 
 On start and then once per interval (default: weekly):
