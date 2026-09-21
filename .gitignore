@@ -1,0 +1,16 @@
+# machine-local configuration
+.env
+.env.studio
+
+# python
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.venv/
+build/
+dist/
+
+# scratch
+*.snapshot
+work/

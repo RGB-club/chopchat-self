@@ -1,0 +1,162 @@
+"""Shared fakes for kb-sync tests — no network, no Docker required."""
+
+from __future__ import annotations
+
+import base64
+import pytest
+
+from kb_sync.config import Config
+from kb_sync.qdrant import QdrantError
+
+
+def make_config(tmp_path, **overrides) -> Config:
+    defaults = dict(
+        platform="td",
+        knowledge_api_url="https://knowledge.example",
+        knowledge_api_key="nak_td_test",
+        qdrant_url="http://qdrant:6333",
+        ollama_url="http://ollama:11434",
+        embedding_model="nomic-embed-text",
+        openwebui_url=None,
+        openwebui_admin_email=None,
+        openwebui_admin_password=None,
+        manifest_verify_key=None,
+        sync_interval_seconds=604800,
+        sync_jitter_seconds=0,
+        state_dir=tmp_path,
+        health_port=0,
+        recover_mode="server",
+        http_timeout=5,
+    )
+    defaults.update(overrides)
+    return Config(**defaults)
+
+
+class FakeQdrant:
+    """In-memory stand-in for QdrantAdmin."""
+
+    def __init__(self, real_collections=(), fail_alias_once=False):
+        self.collections = set(real_collections)
+        self.aliases: dict[str, str] = {}
+        self.deleted: list[str] = []
+        self.recovered: list[tuple[str, str]] = []
+        self.uploaded: list[str] = []
+        self.fail_alias_once = fail_alias_once
+        self._alias_fails_remaining = 1 if fail_alias_once else 0
+
+    def list_collections(self):
+        return sorted(self.collections)
+
+    def collection_exists(self, name):
+        return name in self.collections
+
+    def get_collection_status(self, name):
+        return "green" if name in self.collections else None
+
+    def wait_collection_green(self, name, timeout_s=10, poll_s=0.0):
+        assert name in self.collections, f"{name} was never created"
+
+    def recover_from_url(self, collection, url):
+        self.recovered.append((collection, url))
+        self.collections.add(collection)
+
+    def upload_snapshot(self, collection, fileobj, filename):
+        self.uploaded.append(collection)
+        self.collections.add(collection)
+
+    def delete_collection(self, name):
+        self.deleted.append(name)
+        self.collections.discard(name)
+
+    def prune_collection_prefix(self, prefix, keep):
+        keep = set(keep)
+        doomed = [c for c in self.collections if c.startswith(prefix) and c not in keep]
+        for name in doomed:
+            self.delete_collection(name)
+        return doomed
+
+    def alias_targets(self, alias):
+        return [self.aliases[alias]] if alias in self.aliases else []
+
+    def point_alias_to(self, alias, collection):
+        if self._alias_fails_remaining and collection not in self.collections:
+            self._alias_fails_remaining -= 1
+            raise QdrantError("alias creation failed")
+        if alias not in self.aliases and alias in self.collections:
+            raise QdrantError(f"alias name conflicts with existing collection {alias}")
+        self.aliases[alias] = collection
+        self.collections.add(collection)
+
+
+class FakeOllama:
+    def __init__(self, installed=()):
+        self.installed = set(installed)
+        self.pulled: list[str] = []
+
+    def ensure_model(self, model):
+        if model in self.installed:
+            return True
+        self.pulled.append(model)
+        self.installed.add(model)
+        return False
+
+
+class FakeOpenWebUI:
+    def __init__(self):
+        self.functions: dict[str, dict] = {}
+
+    def get_function(self, func_id):
+        return self.functions.get(func_id)
+
+    def upsert_filter(self, func_id, name, content, description=""):
+        created = func_id not in self.functions
+        self.functions[func_id] = {
+            "id": func_id, "name": name, "content": content,
+            "is_global": True,
+        }
+        return created
+
+
+def make_manifest_payload(**overrides) -> dict:
+    payload = {
+        "platform": "td",
+        "collection": "td_knowledge",
+        "version": "2026-09-06T04:00:00Z",
+        "file_key": "knowledge/td/snapshots/td_knowledge_20260906T040000Z.snapshot",
+        "file_sha256": "a" * 64,
+        "file_size": 1024,
+        "embedding_model": "nomic-embed-text",
+        "embedding_dim": 768,
+        "vector_distance": "Cosine",
+        "created_at": "2026-09-06T04:05:00Z",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def make_manifest_raw(payload=None, signature=None, **payload_overrides) -> dict:
+    raw = {
+        "payload": payload or make_manifest_payload(**payload_overrides),
+        "download_url": "https://bucket.example/presigned-get",
+        "download_expires_at": "2026-09-06T04:35:00Z",
+    }
+    if signature is not None:
+        raw["signature"] = signature
+    return raw
+
+
+def sign_payload(payload: dict, signing_key_hex: str) -> str:
+    from kb_sync.signing import canonical_payload_bytes
+    from nacl.signing import SigningKey
+
+    key = SigningKey(bytes.fromhex(signing_key_hex))
+    return base64.b64encode(key.sign(canonical_payload_bytes(payload)).signature).decode()
+
+
+@pytest.fixture()
+def keypair() -> tuple[str, str]:
+    """(public_hex, signing_hex)"""
+    from nacl.signing import SigningKey
+
+    signing = SigningKey.generate()
+    return signing.verify_key.encode().hex(), signing.encode().hex()

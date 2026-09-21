@@ -1,0 +1,170 @@
+# ── ChopChat self-host stack ─────────────────────────────────────────────────
+#
+# Default profile (single user / small studio):
+#   open-webui (SQLite) + qdrant + ollama (embedding only) + kb-sync
+#
+# Scaled variant (studios):
+#   docker compose --profile studio up -d
+#   adds postgres + valkey; enable them for OWUI via .env.studio
+#   (see .env.studio.example and docs/studio-scaling.md)
+#
+# All service-to-service addresses use the internal compose network.
+# Host-specific values live in .env — copy .env.example to .env.
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: chopchat
+
+services:
+
+  # ── Open WebUI (chat + RAG orchestration) ─────────────────────────────────
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:${OPENWEBUI_VERSION:-v0.11.3}
+    container_name: chopchat-open-webui
+    restart: unless-stopped
+    ports:
+      - "${WEBUI_PORT:-3100}:8080"
+    environment:
+      WEBUI_NAME:                "${WEBUI_NAME:-ChopChat}"
+      ENABLE_SIGNUP:             "false"
+      DEFAULT_USER_ROLE:         "pending"
+      ENABLE_ORJSON:             "True"
+
+      # ── Knowledge RAG wiring ────────────────────────────────────────────
+      OLLAMA_BASE_URL:           "http://ollama:11434"
+      VECTOR_DB:                 "qdrant"
+      QDRANT_URI:                "http://qdrant:6333"
+      RAG_EMBEDDING_ENGINE:      "ollama"
+      # MUST match the embedding model recorded in the knowledge manifest
+      # (KNOWLEDGE_EMBEDDING_MODEL below). Do not change one without the other.
+      RAG_EMBEDDING_MODEL:       "${KNOWLEDGE_EMBEDDING_MODEL:-nomic-embed-text}"
+
+      THREAD_POOL_SIZE:          "2000"
+      DATABASE_USER_ACTIVE_STATUS_UPDATE_INTERVAL: "300"
+
+    # .env carries WEBUI_SECRET_KEY etc.; .env.studio (optional) carries
+    # DATABASE_URL / REDIS_URL for the studio profile.
+    env_file:
+      - .env
+      - path: .env.studio
+        required: false
+
+    volumes:
+      - owui_data:/app/backend/data
+    depends_on:
+      qdrant:
+        condition: service_started
+      ollama:
+        condition: service_started
+      kb-sync:
+        condition: service_started
+    networks:
+      - stack
+
+  # ── Qdrant (vector store for pulled knowledge + OWUI uploads) ──────────────
+  # Not exposed to the host by default. If you must reach it from outside
+  # (e.g. custom tooling), uncomment the ports block in an override file.
+  qdrant:
+    image: qdrant/qdrant:${QDRANT_VERSION:-v1.19.0}
+    container_name: chopchat-qdrant
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - stack
+
+  # ── Ollama (CPU embedding only — NOT used for LLM inference) ───────────────
+  ollama:
+    image: ollama/ollama:${OLLAMA_VERSION:-latest}
+    container_name: chopchat-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - stack
+
+  # ── kb-sync (pulls scheduled knowledge snapshots, installs OWUI filter) ────
+  kb-sync:
+    image: ${KB_SYNC_IMAGE:-ghcr.io/justrtfm-ai/kb-sync-chopchat:v0.1}
+    container_name: chopchat-kb-sync
+    restart: unless-stopped
+    environment:
+      PLATFORM:                 "td"
+      KNOWLEDGE_API_URL:        "${KNOWLEDGE_API_URL:?set KNOWLEDGE_API_URL in .env}"
+      KNOWLEDGE_API_KEY:        "${KNOWLEDGE_API_KEY:?set KNOWLEDGE_API_KEY in .env}"
+      QDRANT_URL:               "http://qdrant:6333"
+      OLLAMA_URL:               "http://ollama:11434"
+      OPENWEBUI_URL:            "http://open-webui:8080"
+      OPENWEBUI_ADMIN_EMAIL:    "${WEBUI_ADMIN_EMAIL:-}"
+      OPENWEBUI_ADMIN_PASSWORD: "${WEBUI_ADMIN_PASSWORD:-}"
+      KNOWLEDGE_EMBEDDING_MODEL: "${KNOWLEDGE_EMBEDDING_MODEL:-nomic-embed-text}"
+      MANIFEST_VERIFY_KEY:      "${MANIFEST_VERIFY_KEY:-}"
+      SYNC_INTERVAL_SECONDS:    "${SYNC_INTERVAL_SECONDS:-604800}"
+      STATE_DIR:                "/data"
+      HEALTH_PORT:              "8080"
+    volumes:
+      - kb_sync_state:/data
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8080/healthz')\""]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - stack
+
+  # ── Studio profile: scaled OWUI backends ──────────────────────────────────
+  # Config (db name/user/password) comes from .env.studio via env_file.
+  # These services start only with: docker compose --profile studio up -d
+  postgres:
+    image: postgres:16-alpine
+    container_name: chopchat-postgres
+    restart: unless-stopped
+    profiles: ["studio"]
+    env_file:
+      - .env.studio
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U owui -d openwebui"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - stack
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    container_name: chopchat-valkey
+    restart: unless-stopped
+    profiles: ["studio"]
+    command: >
+      valkey-server
+      --save 60 1
+      --appendonly yes
+      --maxclients 10000
+      --timeout 1800
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - stack
+
+# ── Named volumes ─────────────────────────────────────────────────────────────
+
+volumes:
+  qdrant_data:    # vector index — rebuildable from snapshots
+  ollama_data:    # embedding model cache
+  owui_data:      # OWUI SQLite (default) / uploads
+  kb_sync_state:  # agent state (applied version, last check)
+  postgres_data:  # studio profile: OWUI primary DB
+  valkey_data:    # studio profile: sessions/token revocation/websockets
+
+# ── Internal network ──────────────────────────────────────────────────────────
+
+networks:
+  stack:
+    driver: bridge

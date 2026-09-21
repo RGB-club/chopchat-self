@@ -1,0 +1,118 @@
+"""Entrypoint: python -m kb_sync"""
+
+from __future__ import annotations
+
+import logging
+import random
+import signal
+import sys
+import time
+
+from . import __version__
+from .config import Config, ConfigError, load_config
+from .health import HealthServer, StatusTracker
+from .manifest import ManifestFetchError, ManifestError
+from .ollama import OllamaAdmin
+from .openwebui import OpenWebUIAdmin
+from .qdrant import QdrantAdmin
+from .state import StateStore
+from .sync import KnowledgeSynchronizer, SyncError
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+)
+logger = logging.getLogger("kb_sync")
+
+# Retry policy for a failed cycle: quick backoff so first-run failures
+# (services still booting) don't wait a full interval. After MAX_QUICK_RETRIES
+# consecutive failures, fall back to the regular interval.
+QUICK_DELAYS = (30, 60, 120, 300, 900)
+MAX_QUICK_RETRIES = len(QUICK_DELAYS)
+
+
+def build_synchronizer(cfg: Config, state: StateStore) -> KnowledgeSynchronizer:
+    qdrant = QdrantAdmin(cfg.qdrant_url, timeout=cfg.http_timeout)
+    ollama = OllamaAdmin(cfg.ollama_url, timeout=cfg.http_timeout)
+    openwebui = None
+    if cfg.openwebui_url and cfg.openwebui_admin_email and cfg.openwebui_admin_password:
+        openwebui = OpenWebUIAdmin(
+            base_url=cfg.openwebui_url,
+            email=cfg.openwebui_admin_email,
+            password=cfg.openwebui_admin_password,
+            timeout=cfg.http_timeout,
+        )
+    else:
+        logger.info(
+            "owui: admin credentials not configured — install the attribution filter "
+            "manually via Admin → Functions (see docs/telemetry.md)"
+        )
+    return KnowledgeSynchronizer(cfg, state, qdrant, ollama, openwebui)
+
+
+def next_delay(consecutive_failures: int, cfg: Config) -> float:
+    if consecutive_failures == 0:
+        return float(cfg.sync_interval_seconds + random.uniform(0, cfg.sync_jitter_seconds))
+    if consecutive_failures <= MAX_QUICK_RETRIES:
+        return float(QUICK_DELAYS[consecutive_failures - 1])
+    return float(cfg.sync_interval_seconds + random.uniform(0, cfg.sync_jitter_seconds))
+
+
+def main() -> int:
+    logger.info("kb-sync %s starting", __version__)
+    try:
+        cfg = load_config()
+    except ConfigError as exc:
+        logger.error("configuration error: %s", exc)
+        return 2
+
+    state = StateStore(cfg.state_dir)
+    status = StatusTracker()
+    health = HealthServer(status, cfg.health_port)
+    health.start()
+
+    sync = build_synchronizer(cfg, state)
+    stopping = False
+
+    def _stop(signum, _frame):
+        nonlocal stopping
+        stopping = True
+        logger.info("received signal %s — shutting down", signum)
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+
+    failures = 0
+    while not stopping:
+        try:
+            result = sync.run_cycle()
+            failures = 0
+            status.update(status=result.status, applied_version=state.applied_version,
+                          last_check=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                          last_error=None)
+            logger.info("cycle result: %s %s", result.status, result.detail)
+        except (ManifestFetchError, ManifestError, SyncError) as exc:
+            failures += 1
+            status.update(status="error", last_error=str(exc),
+                          last_check=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+            logger.error("cycle failed (attempt %d): %s", failures, exc)
+        except Exception as exc:  # noqa: BLE001 — keep the loop alive no matter what
+            failures += 1
+            status.update(status="error", last_error=f"unexpected: {exc}")
+            logger.exception("cycle crashed (attempt %d)", failures)
+
+        delay = next_delay(failures, cfg)
+        logger.info("next cycle in %.0fs", delay)
+        # Interruptible sleep
+        for _ in range(int(delay)):
+            if stopping:
+                break
+            time.sleep(1)
+
+    health.stop()
+    logger.info("kb-sync stopped")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

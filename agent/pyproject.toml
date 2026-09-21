@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kb-sync"
+version = "0.1.0"
+description = "Self-host knowledge snapshot synchroniser for the node-ai stack"
+requires-python = ">=3.11"
+dependencies = [
+    "requests>=2.31",
+    "pynacl>=1.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+kb-sync = "kb_sync.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
