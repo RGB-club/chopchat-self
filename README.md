@@ -66,6 +66,9 @@ editor assistant.
 - **Hosted (default)** — point your MCP client at
   `https://chopchat.ai/mcp` (Streamable HTTP) and authenticate with your
   `nak_td_…` API key. See [docs/api-key.md](docs/api-key.md).
+- **Installable stdio client** — for clients without remote-MCP support:
+  [justrtfm-ai/chopchat-wizard](https://github.com/justrtfm-ai/chopchat-wizard)
+  (`uvx chopchat-wizard` with your `nak_td_…` key in `CHOPCHAT_API_KEY`).
 - **Self-hosted (optional profile)** —
   `docker compose --profile wizard up -d` adds the wizard service against your
   local Qdrant: `http://localhost:8001/mcp`, open while no API keys exist
