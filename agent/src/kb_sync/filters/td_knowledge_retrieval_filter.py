@@ -25,7 +25,11 @@ description: >
   - User files: attached uploads (e.g. the patch you are working on) are read
     and injected as context — with file_handler=True Open WebUI would
     otherwise silently drop them. Binary files (.tox/.toe) are noted instead
-    of injected.
+    of injected; .network.json sidecar exports are rendered structure-first.
+
+  - Live patch snapshot (self-hosted only): PATCH_BRIDGE_URL probes the
+    ChopChat bridge on the user's machine and injects a compact live
+    snapshot for first-turn patch awareness.
 
   - Attribution: a "Contributors (N)" citation chip is emitted in the outlet
     directly from the /v1/query response. No passthrough, no pending-join.
@@ -119,6 +123,18 @@ class Filter:
             "notes) as context — with file_handler=True Open WebUI would "
             "otherwise drop them",
         )
+        PATCH_BRIDGE_URL: str = Field(
+            default="",
+            description="Optional live patch bridge base URL (e.g. "
+            "http://host.docker.internal:7124) — fetches a compact snapshot "
+            "(project state, network depth 2, errors) and injects it as "
+            "context. Self-hosted only: the filter must run on the user's "
+            "machine to reach localhost. Empty = off.",
+        )
+        PATCH_SNAPSHOT_MAX_CHARS: int = Field(
+            default=6000,
+            description="Budget for the injected live patch snapshot",
+        )
         FAIL_OPEN: bool = Field(
             default=True,
             description="On gateway failure: continue without knowledge (True) "
@@ -143,7 +159,6 @@ class Filter:
         # ── User-attached files (patches, notes) — always injected ──────────
         # With file_handler=True Open WebUI does NOT process uploads itself;
         # without injection their content would silently never reach the model.
-        file_blocks: List[str] = []
         if self.valves.INJECT_USER_FILES:
             try:
                 file_context = _read_user_files(__files__ or [], self.valves)
@@ -154,6 +169,27 @@ class Filter:
                     )
             except Exception as exc:  # file injection is best-effort
                 logger.warning("retrieval filter: user-file injection failed: %s", exc)
+
+        # ── Live patch snapshot (self-hosted bridge probe) ──────────────────
+        # The hosted filter cannot reach user localhost, so this valve stays
+        # empty there. In self-hosted stacks the OWUI backend runs on the
+        # user's machine and CAN reach the bridge — deterministic first-turn
+        # patch awareness without any client-side work.
+        bridge_url = self.valves.PATCH_BRIDGE_URL.strip().rstrip("/")
+        if bridge_url:
+            try:
+                snapshot = await asyncio.to_thread(
+                    _fetch_patch_snapshot,
+                    bridge_url,
+                    self.valves.PATCH_SNAPSHOT_MAX_CHARS,
+                )
+                if snapshot:
+                    messages.insert(
+                        len(messages) - 1 if messages else 0,
+                        {"role": "system", "content": snapshot},
+                    )
+            except Exception as exc:  # snapshot is best-effort
+                logger.warning("retrieval filter: patch snapshot failed: %s", exc)
 
         # ── Knowledge retrieval ─────────────────────────────────────────────
         mode = (self.valves.RETRIEVAL_MODE.strip().lower() or "always")
@@ -337,13 +373,111 @@ def _looks_like_followup(query: str, prev_user: str) -> bool:
     return False
 
 
+def _fetch_patch_snapshot(bridge_url: str, max_chars: int) -> str:
+    """Fetch a compact live patch snapshot from the ChopChat/vvvvibe bridge.
+
+    GETs /api/state, /api/network (depth 2) and /api/errors — the same read
+    surface the model's bridge tools expose, so this is only a bootstrap
+    snapshot; the model refreshes via tools when it needs fresh state.
+    Returns "" when the bridge is unreachable or reports no operators."""
+    def _get(path: str):
+        try:
+            r = requests.get(f"{bridge_url}{path}", timeout=4)
+            r.raise_for_status()
+            return r.json()
+        except Exception:
+            return None
+
+    state = _get("/api/state")
+    net = _get("/api/network?path=/&depth=2")
+    errors = _get("/api/errors?recursive=true") or []
+
+    ops = (net or {}).get("operators") or []
+    if not ops:
+        return ""
+
+    def _cap(seq, n):
+        return list(seq)[:n]
+
+    lines = ["[LIVE PATCH SNAPSHOT — may be stale; bridge tools are available "
+             "for fresh reads]"]
+    if isinstance(state, dict) and state.get("name"):
+        lines.append(f"Project: {state.get('name')}"
+                     + (f" ({state.get('fps')} fps)" if state.get("fps") else ""))
+    root = (net or {}).get("path", "/")
+    lines.append(f"{root}: {len(ops)} operators: "
+                 + ", ".join(f"{o.get('name')} ({o.get('type')})"
+                             for o in _cap(ops, 40))
+                 + (f" … +{len(ops) - 40} more" if len(ops) > 40 else ""))
+    conns = [f"{c.get('from')}→{c.get('to')}"
+             for c in ((net or {}).get("connections") or []) if c.get("from")]
+    if conns:
+        lines.append("Connections: " + ", ".join(_cap(conns, 60))
+                     + (f" … +{len(conns) - 60} more" if len(conns) > 60 else ""))
+    errs = [e for e in errors if isinstance(e, dict) and (e.get("error") or e.get("warning"))]
+    if errs:
+        lines.append("Errors/warnings:")
+        for e in _cap(errs, 10):
+            lines.append(f"  {e.get('path', '?')}: {e.get('error') or e.get('warning')}")
+        if len(errs) > 10:
+            lines.append(f"  … +{len(errs) - 10} more")
+    else:
+        lines.append("Errors: none")
+    return "\n".join(lines)[:max_chars]
+
+
+def _render_network_sidecar(raw: str, budget: int) -> str:
+    """Render a TD `.network.json` sidecar (same schema the RAG pipeline
+    ingests from forum .tox files) with truncation that prefers structure:
+    operators + connections + parameters first, code sections last."""
+    import json as _json
+    try:
+        data = _json.loads(raw)
+    except Exception:
+        return raw[:budget]
+    if not isinstance(data, dict) or "operators" not in data:
+        return raw[:budget]
+    ops = data.get("operators") or []
+    conns = data.get("connections") or []
+    pars = data.get("parameters") or []
+    header = (f"TouchDesigner network export: {len(ops)} operators, "
+              f"{len(conns)} connections")
+    parts = [header]
+    used = len(header) + 2
+
+    def _add(label: str, rows: List[str]) -> None:
+        nonlocal used
+        if not rows:
+            return
+        block = f"{label}:\n" + "\n".join(rows)
+        if used + len(block) > budget:
+            block = block[: max(0, budget - used)] + "\n… (truncated)"
+        parts.append(block)
+        used += len(block) + 2
+
+    _add("Operators", [f"{o.get('path') or o.get('name')} ({o.get('type')})"
+                       for o in ops])
+    _add("Connections", [f"{c.get('from')} → {c.get('to')} [{c.get('connector', 0)}]"
+                         for c in conns])
+    _add("Parameters", [f"{p.get('op')}.{p.get('param')} = "
+                        f"{p.get('expr') or p.get('value')}" for p in pars])
+    if used < budget:
+        _add("Python sources", [f"{c.get('path')}:\n{c.get('content')}"
+                                for c in (data.get("python_code") or [])])
+    if used < budget:
+        _add("GLSL sources", [f"{c.get('path')}:\n{c.get('content')}"
+                              for c in (data.get("glsl_code") or [])])
+    return "\n\n".join(parts)
+
+
 def _read_user_files(entries: List[Dict[str, Any]], valves: "Filter.Valves") -> str:
     """Read user-attached files and render them as context blocks.
 
     Uses the OWUI ``__files__`` reserved arg (each entry carries
     ``file.path`` — a local path for local storage, a bucket URL on S3).
     Text files (.vl/.xml/.py/.md/…) are injected; binaries (.tox/.toe) are
-    reported by name only.  Total injected content is capped by
+    reported by name only; .network.json sidecar exports are rendered
+    structure-first.  Total injected content is capped by
     ``FILE_CONTEXT_MAX_CHARS`` (shared budget across files)."""
     blocks: List[str] = []
     remaining = valves.FILE_CONTEXT_MAX_CHARS
@@ -364,9 +498,14 @@ def _read_user_files(entries: List[Dict[str, Any]], valves: "Filter.Valves") -> 
             raw = p.read_bytes()
             if b"\x00" in raw[:4096]:
                 blocks.append(f"[Attached file: {declared}] (binary file — "
-                              "not readable as text; describe what you need)")
+                              "not readable as text; describe what you need "
+                              "or attach a .network.json sidecar export)")
                 continue
-            text = raw.decode("utf-8", errors="replace")[:remaining]
+            text = raw.decode("utf-8", errors="replace")
+            if declared.lower().endswith(".network.json"):
+                text = _render_network_sidecar(text, remaining)
+            else:
+                text = text[:remaining]
             remaining -= len(text)
             blocks.append(f"[Attached file: {declared}]\n```\n{text}\n```")
         except Exception as exc:
