@@ -74,7 +74,7 @@ services:
 
   # ── Ollama (CPU embedding only — NOT used for LLM inference) ───────────────
   ollama:
-    image: ollama/ollama:${OLLAMA_VERSION:-latest}
+    image: ollama/ollama:${OLLAMA_VERSION:-0.12.6}
     container_name: chopchat-ollama
     restart: unless-stopped
     volumes:
@@ -146,7 +146,7 @@ services:
   # Config (db name/user/password) comes from .env.studio via env_file.
   # These services start only with: docker compose --profile studio up -d
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16.10-alpine
     container_name: chopchat-postgres
     restart: unless-stopped
     profiles: ["studio"]
@@ -163,7 +163,7 @@ services:
       - stack
 
   valkey:
-    image: valkey/valkey:8-alpine
+    image: valkey/valkey:8.1.3-alpine
     container_name: chopchat-valkey
     restart: unless-stopped
     profiles: ["studio"]
