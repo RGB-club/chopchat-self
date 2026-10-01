@@ -1,7 +1,7 @@
 """
 title: TD Knowledge Retrieval Filter
 author: RGB club
-version: 1.1.0
+version: 1.2.0
 file_handler: true
 description: >
   Full knowledge-retrieval path for chat via the knowledge gateway.
@@ -21,6 +21,15 @@ description: >
   - Follow-up handling: short messages and continuation markers ("it",
     "and how…", "what about…") are detected and the previous user question is
     folded into the retrieval query (deterministic — no LLM in the loop).
+
+  - Multi-turn requery skip (REQUERY_DECISION=auto): asks the gateway
+    POST /v1/requery whether the conversation already answers the latest
+    message and skips the forum query on acknowledgment-style turns
+    (deterministic or Jev — provider chosen server-side).
+
+  - Account-aware options: queries carry the OWUI user id so the gateway can
+    apply per-account reranker/requery preferences (see the gateway admin
+    API).
 
   - User files: attached uploads (e.g. the patch you are working on) are read
     and injected as context — with file_handler=True Open WebUI would
@@ -89,6 +98,14 @@ class Filter:
             default="always",
             description="'always' = retrieve on every message (assistant models); "
             "'attached_only' = retrieve only when a knowledge collection is attached",
+        )
+        REQUERY_DECISION: str = Field(
+            default="off",
+            description="Multi-turn retrieval skip (Phase 3): 'off' = always "
+            "retrieve (current behavior); 'auto' = ask the gateway "
+            "POST /v1/requery whether the conversation already answers the "
+            "latest message — skips the forum query on acknowledgment-style "
+            "turns. Provider (heuristic/Jev/classifier) is chosen server-side.",
         )
         VERSION_DEFAULT: str = Field(
             default="",
@@ -204,6 +221,32 @@ class Filter:
         else:  # "always" (also the fallback for unknown values)
             retrieve = True
 
+        # ── Multi-turn requery decision (Phase 3) ─────────────────────────
+        # In "always" mode, ask the gateway whether the conversation already
+        # answers the latest message; skip the forum query when it does.
+        # Files/patch snapshot above are already injected and unaffected.
+        # Any decision failure fail-opens to retrieving.
+        if retrieve and mode == "always" and \
+                self.valves.REQUERY_DECISION.strip().lower() == "auto":
+            prior_answer = _extract_last_assistant_message(messages)
+            if prior_answer:
+                decision = await asyncio.to_thread(
+                    _requery_check,
+                    gateway_url=self.valves.KNOWLEDGE_GATEWAY_URL.strip(),
+                    api_key=self.valves.KNOWLEDGE_API_KEY.strip(),
+                    query=query,
+                    prior_user=_extract_previous_user_message(messages),
+                    prior_answer=prior_answer,
+                    account=str((__user__ or {}).get("id") or "") or None,
+                    timeout=self.valves.API_TIMEOUT_SECONDS,
+                )
+                if decision is not None and decision.get("requery") is False:
+                    logger.info(
+                        "retrieval filter: skipping forum query this turn (%s)",
+                        decision.get("reason") or "conversation suffices",
+                    )
+                    return body
+
         if not query or not retrieve:
             return body
 
@@ -231,6 +274,7 @@ class Filter:
             collection=self.valves.COLLECTION.strip() or None,
             version=version or None,
             timeout=self.valves.API_TIMEOUT_SECONDS,
+            account=str((__user__ or {}).get("id") or "") or None,
         )
 
         chunks: List[Dict[str, Any]] = []
@@ -371,6 +415,57 @@ def _looks_like_followup(query: str, prev_user: str) -> bool:
     if query.rstrip().endswith(("?", "…", "...")) and len(words) <= 25 and prev_user:
         return True
     return False
+
+
+def _extract_last_assistant_message(messages: List[Dict[str, Any]]) -> Optional[str]:
+    """The most recent assistant reply before the current user turn (None on
+    the first turn) — the conversation evidence for the requery decision."""
+    for msg in reversed(messages):
+        if msg.get("role") == "assistant":
+            content = msg.get("content", "")
+            if isinstance(content, list):
+                text = ""
+                for part in content:
+                    if isinstance(part, dict) and part.get("type") == "text":
+                        text += part.get("text", "")
+                content = text
+            text = str(content).strip()
+            return text or None
+    return None
+
+
+def _requery_check(
+    gateway_url: str,
+    api_key: str,
+    query: str,
+    prior_user: Optional[str],
+    prior_answer: Optional[str],
+    account: Optional[str],
+    timeout: int,
+) -> Optional[Dict[str, Any]]:
+    """POST /v1/requery — should this turn query the forum knowledge again?
+
+    Returns the decision dict, or None on failure (fail-open: caller
+    retrieves). Digests are capped client-side; the gateway caps again."""
+    if not gateway_url:
+        return None
+    payload: Dict[str, Any] = {"query": query}
+    if prior_user:
+        payload["prior_user_message"] = prior_user[:1000]
+    if prior_answer:
+        payload["prior_answer_digest"] = prior_answer[:2000]
+    if account:
+        payload["account"] = account
+    headers = {"X-API-Key": api_key} if api_key else {}
+    try:
+        r = requests.post(
+            f"{gateway_url}/v1/requery", json=payload, headers=headers, timeout=timeout
+        )
+        r.raise_for_status()
+        return r.json()
+    except Exception as exc:
+        logger.warning("retrieval filter: requery check failed: %s", exc)
+        return None
 
 
 def _fetch_patch_snapshot(bridge_url: str, max_chars: int) -> str:
@@ -540,6 +635,7 @@ def _query_gateway(
     collection: Optional[str],
     version: Optional[str],
     timeout: int,
+    account: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """POST /v1/query — returns the full response dict, or None on failure."""
     if not gateway_url:
@@ -549,6 +645,10 @@ def _query_gateway(
         payload["collection"] = collection
     if version:
         payload["version"] = version
+    if account:
+        # Chat-user identity — lets the gateway resolve an account-level
+        # reranker preference (hosted Jev opt-in). Ignored otherwise.
+        payload["account"] = account
     headers = {"X-API-Key": api_key} if api_key else {}
     try:
         r = requests.post(

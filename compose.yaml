@@ -121,6 +121,9 @@ services:
   #                       --gateway-url http://wizard:8001 --name chopchat-wizard
   # Enable:  docker compose --profile wizard up -d
   # (requires the knowledge-gateway image — see WIZARD_IMAGE in .env.example)
+  # The gateway also serves chat retrieval (/v1/query) and the Phase 2/3
+  # reranking + requery decisions — point the OWUI filter's
+  # KNOWLEDGE_GATEWAY_URL valve at http://wizard:8001 when enabled.
   wizard:
     image: ${WIZARD_IMAGE:-ghcr.io/justrtfm-ai/knowledge-gateway:v0.1}
     container_name: chopchat-wizard
@@ -135,12 +138,49 @@ services:
       KNOWLEDGE_ALLOW_ANONYMOUS:   "${WIZARD_ALLOW_ANONYMOUS:-1}"
       KNOWLEDGE_ANONYMOUS_DAILY_QUOTA: "${WIZARD_DAILY_QUOTA:-0}"
       ATTRIBUTION_DB_PATH:         "/data/attribution.db"
+      # ── Reranking (Phase 2) ────────────────────────────────────────────
+      # Local-model rerankers run in the separate rerank service; API
+      # rerankers (Jev etc.) run in-process. Default: no reranking.
+      KNOWLEDGE_RERANK_PROVIDER:   "${KNOWLEDGE_RERANK_PROVIDER:-none}"
+      RERANK_SERVICE_URL:          "http://rerank:8002"
+      KNOWLEDGE_RERANK_MODEL:      "${KNOWLEDGE_RERANK_MODEL:-}"
+      KNOWLEDGE_RERANK_TOP_N:      "${KNOWLEDGE_RERANK_TOP_N:-20}"
+      KNOWLEDGE_ACCOUNT_RERANK_PROVIDERS: "${KNOWLEDGE_ACCOUNT_RERANK_PROVIDERS:-jev_listwise}"
+      TYPESAFE_API_KEY:            "${TYPESAFE_API_KEY:-}"
+      JINA_API_KEY:                "${JINA_API_KEY:-}"
+      ZERANK_API_KEY:              "${ZERANK_API_KEY:-}"
+      # ── Requery decision (Phase 3) ─────────────────────────────────────
+      KNOWLEDGE_REQUERY_PROVIDER:  "${KNOWLEDGE_REQUERY_PROVIDER:-heuristic}"
+      REQUERY_SKIP_THRESHOLD:      "${REQUERY_SKIP_THRESHOLD:-0.70}"
+      KNOWLEDGE_ACCOUNT_REQUERY_PROVIDERS: "${KNOWLEDGE_ACCOUNT_REQUERY_PROVIDERS:-jev_noul}"
     ports:
       - "${WIZARD_PORT:-8001}:8001"
     volumes:
       - wizard_state:/data
     networks:
       - stack
+
+  # ── Rerank service (all local-model rerankers; the gateway stays ML-free) ──
+  # Serves the gateway's rerank_http provider. Same wizard profile (only
+  # useful together). CPU-viable default whitelist; 4B arms need a GPU host.
+  rerank:
+    image: ${RERANK_IMAGE:-ghcr.io/justrtfm-ai/rerank-service:v0.1}
+    container_name: chopchat-rerank
+    restart: unless-stopped
+    profiles: ["wizard"]
+    environment:
+      RERANK_ALLOWED_PROVIDERS: "${RERANK_ALLOWED_PROVIDERS:-crossencoder_bge,qwen3_reranker_0_6b}"
+      QWEN3_RERANK_INSTRUCTION: "${QWEN3_RERANK_INSTRUCTION:-}"
+    volumes:
+      - hf_cache:/app/hf-cache   # HuggingFace model weights survive restarts
+    networks:
+      - stack
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
   # ── Studio profile: scaled OWUI backends ──────────────────────────────────
   # Config (db name/user/password) comes from .env.studio via env_file.
@@ -190,6 +230,8 @@ volumes:
   ollama_data:    # embedding model cache
   owui_data:      # OWUI SQLite (default) / uploads
   kb_sync_state:  # agent state (applied version, last check)
+  hf_cache:       # rerank service model weights (wizard profile)
+  wizard_state:   # wizard profile: gateway attribution DB (sqlite)
   postgres_data:  # studio profile: OWUI primary DB
   valkey_data:    # studio profile: sessions/token revocation/websockets
 
