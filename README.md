@@ -52,6 +52,20 @@ services. That's the point.
 5. **Ask a question** — in OWUI, attach the knowledge collection and chat.
    The "Contributors (N)" chip appears next to OWUI's own sources.
 
+## Use your own models
+
+The `ollama` container only does **embeddings** — its vectors must match the
+snapshots, keep it as the RAG embedding engine. Chat models are whatever you
+connect in OWUI: Admin Settings → Connections takes any OpenAI-compatible
+endpoint (LM Studio, llama.cpp server, vLLM, cloud providers) plus an Ollama
+connection for models on your own machine (e.g. `host.docker.internal:11434`).
+
+Not running this stack at all? Pair any local model with the hosted knowledge
+base instead: from your IDE via the **ChopChat Wizard** MCP
+(`https://chopchat.ai/mcp` + your `nak_td_…` key — see below), or in the
+hosted chat at [chopchat.ai](https://chopchat.ai). Local weights + hosted
+knowledge is a supported mode on every route.
+
 ## Documentation
 
 | Doc | Contents |

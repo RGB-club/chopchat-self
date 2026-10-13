@@ -143,14 +143,23 @@ services:
       # rerankers (Jev etc.) run in-process. Default: no reranking.
       KNOWLEDGE_RERANK_PROVIDER:   "${KNOWLEDGE_RERANK_PROVIDER:-none}"
       RERANK_SERVICE_URL:          "http://rerank:8002"
-      KNOWLEDGE_RERANK_MODEL:      "${KNOWLEDGE_RERANK_MODEL:-}"
+      KNOWLEDGE_RERANK_MODEL:      "${KNOWLEDGE_RERANK_MODEL:-crossencoder_minilm}"
       KNOWLEDGE_RERANK_TOP_N:      "${KNOWLEDGE_RERANK_TOP_N:-20}"
       KNOWLEDGE_ACCOUNT_RERANK_PROVIDERS: "${KNOWLEDGE_ACCOUNT_RERANK_PROVIDERS:-jev_listwise}"
+      # Runtime fallback when the configured provider fails (e.g. Jev out
+      # of credit): this local arm serves, then fusion order as the floor.
+      # `none` disables the chain (straight-to-fusion fail-open).
+      KNOWLEDGE_RERANK_FALLBACK_PROVIDER: "${KNOWLEDGE_RERANK_FALLBACK_PROVIDER:-rerank_http}"
+      KNOWLEDGE_RERANK_FALLBACK_MODEL:   "${KNOWLEDGE_RERANK_FALLBACK_MODEL:-crossencoder_minilm}"
+      KNOWLEDGE_RERANK_FAIL_COOLDOWN:    "${KNOWLEDGE_RERANK_FAIL_COOLDOWN:-60}"
       TYPESAFE_API_KEY:            "${TYPESAFE_API_KEY:-}"
       JINA_API_KEY:                "${JINA_API_KEY:-}"
       ZERANK_API_KEY:              "${ZERANK_API_KEY:-}"
       # ── Requery decision (Phase 3) ─────────────────────────────────────
+      # A failed provider decision falls back to the deterministic
+      # heuristic (never misses a requery); `none` = hard fail-open.
       KNOWLEDGE_REQUERY_PROVIDER:  "${KNOWLEDGE_REQUERY_PROVIDER:-heuristic}"
+      KNOWLEDGE_REQUERY_FALLBACK:  "${KNOWLEDGE_REQUERY_FALLBACK:-heuristic}"
       REQUERY_SKIP_THRESHOLD:      "${REQUERY_SKIP_THRESHOLD:-0.70}"
       KNOWLEDGE_ACCOUNT_REQUERY_PROVIDERS: "${KNOWLEDGE_ACCOUNT_REQUERY_PROVIDERS:-jev_noul}"
     ports:
@@ -161,15 +170,16 @@ services:
       - stack
 
   # ── Rerank service (all local-model rerankers; the gateway stays ML-free) ──
-  # Serves the gateway's rerank_http provider. Same wizard profile (only
-  # useful together). CPU-viable default whitelist; 4B arms need a GPU host.
+  # Serves the gateway's rerank_http provider (also the fallback arm when a
+  # hosted reranker fails). Same wizard profile (only useful together).
+  # CPU-viable default arm (bench verdict); GPU hosts add qwen3_reranker_4b.
   rerank:
     image: ${RERANK_IMAGE:-ghcr.io/justrtfm-ai/rerank-service:v0.1}
     container_name: chopchat-rerank
     restart: unless-stopped
     profiles: ["wizard"]
     environment:
-      RERANK_ALLOWED_PROVIDERS: "${RERANK_ALLOWED_PROVIDERS:-crossencoder_bge,qwen3_reranker_0_6b}"
+      RERANK_ALLOWED_PROVIDERS: "${RERANK_ALLOWED_PROVIDERS:-crossencoder_minilm}"
       QWEN3_RERANK_INSTRUCTION: "${QWEN3_RERANK_INSTRUCTION:-}"
     volumes:
       - hf_cache:/app/hf-cache   # HuggingFace model weights survive restarts

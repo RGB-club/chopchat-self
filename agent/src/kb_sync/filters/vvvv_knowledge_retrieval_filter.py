@@ -1,7 +1,7 @@
 """
 title: vvvv Knowledge Retrieval Filter
 author: RGB club
-version: 1.1.0
+version: 1.2.0
 file_handler: true
 description: >
   Full knowledge-retrieval path for chat via the knowledge gateway.
@@ -29,6 +29,11 @@ description: >
 
   - Attribution: a "Contributors (N)" citation chip is emitted in the outlet
     directly from the /v1/query response. No passthrough, no pending-join.
+
+  - Degradation notices: when the configured reranker/requery provider
+    fails (e.g. TypeSafe out of credit) and a local fallback or fusion
+    order serves instead, a notification event says so — silent quality
+    loss is worse than a visible one. Disable via DEGRADATION_NOTICES.
 
   Version awareness: VERSION_DEFAULT (e.g. "2025.19830") prefers
   version-matching content; a build number stated in the user's message
@@ -65,6 +70,52 @@ _CONTINUATION_RE = re.compile(
     r"does it|can i (?:use|do|make)|anyway|instead)\b",
     re.IGNORECASE,
 )
+
+
+# ── Degradation notices ───────────────────────────────────────────────────────
+# The gateway reports which reranker/requery provider actually served in its
+# response diagnostics. When the configured (usually hosted) provider failed
+# and a local fallback or fusion order served instead, the user gets one
+# notification — silent quality degradation is worse than a visible one.
+
+def _rerank_notice(reranker: Dict[str, Any]) -> Optional[str]:
+    """User-facing note from the /v1/query retrieval diagnostics; None when
+    the configured reranker served normally."""
+    if not reranker:
+        return None
+    if reranker.get("fallback_provider"):
+        return ("Hosted reranker unavailable — using the local reranker "
+                f"({reranker.get('model') or reranker['fallback_provider']})")
+    if reranker.get("failed"):
+        return ("Reranking unavailable — using unfiltered retrieval order "
+                "(knowledge quality may be lower)")
+    return None
+
+
+def _requery_notice(decision: Dict[str, Any]) -> Optional[str]:
+    """User-facing note for a failed requery decision; None when the
+    configured provider decided normally."""
+    if not decision.get("failed"):
+        return None
+    fallback = decision.get("fallback_provider")
+    if fallback:
+        return (f"Requery decision fell back to {fallback} "
+                "(hosted provider unavailable)")
+    return "Requery decision failed — retrieving knowledge this turn"
+
+
+async def _emit_notice(event_emitter, valves, message: Optional[str]) -> None:
+    """Best-effort OWUI notification (toast). Older OWUI builds may not know
+    the event type — a notice must never break the chat turn."""
+    if not event_emitter or not message or not valves.DEGRADATION_NOTICES:
+        return
+    try:
+        await event_emitter({
+            "type": "notification",
+            "data": {"type": "warning", "content": message},
+        })
+    except Exception as exc:  # notification events are best-effort
+        logger.warning("retrieval filter: notification emit failed: %s", exc)
 
 
 class Filter:
@@ -135,6 +186,12 @@ class Filter:
             default=True,
             description="On gateway failure: continue without knowledge (True) "
             "or fail the request (False)",
+        )
+        DEGRADATION_NOTICES: bool = Field(
+            default=True,
+            description="Show a notification when a hosted reranker/requery "
+            "provider fails and a local fallback (or fusion order) serves "
+            "instead",
         )
 
     def __init__(self):
@@ -264,6 +321,7 @@ class Filter:
                     __metadata__[_CITATION_META_KEY] = citation
 
         if __event_emitter__:
+            reranker = ((result or {}).get("retrieval") or {}).get("reranker") or {}
             try:
                 note = (
                     f"Searched knowledge: {len(chunks)} sources"
@@ -275,6 +333,8 @@ class Filter:
                 })
             except Exception as exc:  # status events are best-effort
                 logger.warning("retrieval filter: status emit failed: %s", exc)
+            await _emit_notice(__event_emitter__, self.valves,
+                               _rerank_notice(reranker))
 
         if not chunks:
             logger.warning("retrieval filter: no chunks (gateway error or empty corpus)")
