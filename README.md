@@ -1,14 +1,16 @@
 # ChopChat self-host
 
 Run the ChopChat knowledge chat on your own hardware. The community knowledge
-base (RAG) is **pulled** from our hosted version on a schedule — you never run
-the scraping or embedding pipeline yourself.
+base (RAG) is **pulled** from our hosted version — you never run the scraping
+or embedding pipeline yourself.
 
 The whole system is **free** — the stack, the Qdrant snapshot updates, the
-Wizard in your IDE. The only requirement is a (free) registered account: your
-API key (`nak_td_…`) meters the snapshot pulls and unlocks the hosted
-Wizard. This keeps the redistribution inside our terms and lets us rate-limit
-and revoke abuse.
+Wizard in your IDE. The **first knowledge download works without any account**:
+`docker compose up -d` and the stack pulls the current snapshot anonymously.
+Registration is only what makes the knowledge **update itself**: with a free
+account key (`nak_td_…`) the kb-sync agent checks every week on its own.
+It also meters the pulls and lets us rate-limit and revoke abuse — without a
+key you re-check manually (restart the kb-sync container).
 
 ```
 ┌────────────────────────────────────────────────────────────────────┐
@@ -17,40 +19,54 @@ and revoke abuse.
 │  open-webui ◄── chat + RAG          kb-sync ──► pulls signed       │
 │      │  ▲                           │            snapshots on a    │
 │      ▼  │                           ▼            schedule          │
-│   qdrant      ollama (embedding)  knowledge API ──────┐            │
-└───────────────────────────────────────────────────────┼────────────┘
-                                                        │
-                             justrtfm hosted infra ─────┘
-                      (Railway: Qdrant → publisher → storage bucket)
+│   knowledge-gateway ◄── hybrid search,       knowledge API ──────┐ │
+│      │  ▲              rerank, requery, chip │                   │ │
+│      ▼  │                                    ▼                   │ │
+│   qdrant      ollama (embedding)      rerank (local models)       │ │
+└──────────────────────────────────────────────────────┼───────────┼─┘
+                                                       │           │
+                            justrtfm hosted infra ─────┘           │
+              (Railway: Qdrant → publisher → storage bucket) ──────┘
 ```
 
 **What runs locally:** `open-webui` (SQLite by default), `qdrant`, a small CPU
 `ollama` (embedding only — query vectors must match the snapshot's vectors),
-and the `kb-sync` agent that downloads, verifies and installs new knowledge
-snapshots with zero downtime (atomic alias swap).
+the **knowledge gateway** (the same image the hosted service runs: hybrid
+retrieval + reranking + the requery decision + the Contributors chip) with its
+local rerank service, and the `kb-sync` agent that downloads, verifies and
+installs knowledge snapshots with zero downtime (atomic alias swap).
 
-**What doesn't run locally:** scrapers, the RAG pipeline, attribution
-services. That's the point.
+**What doesn't run locally:** scrapers, the RAG pipeline, the hosted
+attribution/payout services. That's the point — and it's also why local reads
+never pay anyone: attribution stays in the gateway's local database and the
+Contributors chip is the only credit self-host produces.
 
 ## Quickstart
 
-1. **Get an API key** — register a free account at
-   [chopchat.ai](https://chopchat.ai), open *Dashboard → self-host* and create
-   a key (`nak_td_…`). See [docs/api-key.md](docs/api-key.md).
-2. **Set up the stack**
+1. **Set up the stack**
    ```bash
    cp .env.example .env
-   # edit .env: paste your KNOWLEDGE_API_KEY, set WEBUI_SECRET_KEY
+   # edit .env: set WEBUI_SECRET_KEY (python -c "import secrets; print(secrets.token_hex(32))")
    docker compose up -d
    ```
-3. **Create the OWUI admin account** — open http://localhost:3100 and create
+   No account needed for the first pull — the stack bootstraps the knowledge
+   base anonymously. The knowledge gateway and rerank service start with the
+   stack: retrieval already runs through them, exactly like the hosted chat.
+2. **Create the OWUI admin account** — open http://localhost:3100 and create
    the admin account. Signups are disabled after that.
-4. **Wait for the first sync** — `docker compose logs -f kb-sync`. The first
+3. **Wait for the first sync** — `docker compose logs -f kb-sync`. The first
    cycle downloads the full knowledge snapshot and may take a while depending
    on its size. The `kb-sync` health endpoint stays at `/healthz` inside the
-   compose network.
-5. **Ask a question** — in OWUI, attach the knowledge collection and chat.
-   The "Contributors (N)" chip appears next to OWUI's own sources.
+   compose network. In the same cycle the agent installs the retrieval filter
+   from the gateway (`docker compose logs kb-sync | grep "owui: filter"`).
+4. **Ask a question** — just chat. The retrieval filter runs on every turn
+   through the local gateway (hybrid search + rerank + the requery decision),
+   and the "Contributors (N)" chip appears next to OWUI's own sources.
+5. **(Optional) Automatic weekly updates** — register a free account at
+   [chopchat.ai](https://chopchat.ai), open *Dashboard → self-host*, create a
+   key (`nak_td_…`, see [docs/api-key.md](docs/api-key.md)) and paste it into
+   `.env` as `KNOWLEDGE_API_KEY`, then `docker compose up -d` again. Without
+   a key the agent checks for updates only when you restart it.
 
 ## Use your own models
 
@@ -60,10 +76,16 @@ connect in OWUI: Admin Settings → Connections takes any OpenAI-compatible
 endpoint (LM Studio, llama.cpp server, vLLM, cloud providers) plus an Ollama
 connection for models on your own machine (e.g. `host.docker.internal:11434`).
 
+For Claude use OWUI's native **Anthropic** connection type, not the
+OpenAI-compatible one: Anthropic's OpenAI-compat endpoint is evaluation-grade
+and drops prompt caching (about 10x the input cost on long RAG conversations
+with your own key). Native gives caching, thinking output and the full feature
+set.
+
 Not running this stack at all? Pair any local model with the hosted knowledge
 base instead: from your IDE via the **ChopChat Wizard** MCP
-(`https://chopchat.ai/mcp` + your `nak_td_…` key — see below), or in the
-hosted chat at [chopchat.ai](https://chopchat.ai). Local weights + hosted
+(`https://knowledge.chopchat.ai/mcp` + your `nak_td_…` key — see below), or in
+the hosted chat at [chopchat.ai](https://chopchat.ai). Local weights + hosted
 knowledge is a supported mode on every route.
 
 ## Documentation
@@ -73,7 +95,30 @@ knowledge is a supported mode on every route.
 | [docs/api-key.md](docs/api-key.md) | API keys, rate limits, revocation |
 | [docs/telemetry.md](docs/telemetry.md) | Attribution opt-in/out (telemetry is off by default) |
 | [docs/studio-scaling.md](docs/studio-scaling.md) | Postgres/Redis profile, multi-instance, SQLite→Postgres upgrade |
+| [docs/upgrades.md](docs/upgrades.md) | How updates arrive, version pins, compatibility, rollback |
 | [agent/](agent/) | kb-sync agent source, tests, image build |
+
+## Updates
+
+Nothing here updates itself except **knowledge data** (weekly, signed,
+atomic). The stack changes only when *you* change it:
+
+```bash
+git pull --ff-only
+./scripts/upgrade.sh      # preflight → pull → up -d → post-checks
+```
+
+Current release **v0.3.0** — tested against Open WebUI **v0.11.3** (expected
+range `v0.11.x`), knowledge-gateway `v0.1.x`, kb-sync `v0.3.0`. Image pins
+live in `.env` and are bumped by release; Open WebUI in particular is pinned,
+never `:latest`. Setting `OPENWEBUI_VERSION` to a newer tag opts ahead of the
+tested stack (you're the tester then). The published snapshots can carry
+stack floors (`min_stack_version` / `min_gateway_version`): an outdated stack
+refuses *new* snapshots with an actionable log line instead of applying
+something it can't use — its current snapshot keeps serving.
+
+Full details, the compatibility matrix and rollback:
+[docs/upgrades.md](docs/upgrades.md).
 
 ## ChopChat Wizard — knowledge in your IDE
 
@@ -84,41 +129,52 @@ Deliberately **no patch-editing tooling**: it composes with any other MCP
 editor assistant.
 
 - **Hosted (default)** — point your MCP client at
-  `https://chopchat.ai/mcp` (Streamable HTTP) and authenticate with your
-  `nak_td_…` API key (free account required; metered per key).
-  See [docs/api-key.md](docs/api-key.md).
+  `https://knowledge.chopchat.ai/mcp` (Streamable HTTP) and authenticate with
+  your `nak_td_…` API key (free account required; metered — see
+  [docs/api-key.md](docs/api-key.md)).
 - **Installable stdio client** — for clients without remote-MCP support:
   [justrtfm-ai/chopchat-wizard](https://github.com/justrtfm-ai/chopchat-wizard)
   (`uvx chopchat-wizard` with your `nak_td_…` key in `CHOPCHAT_API_KEY`) —
-  same key, same account.
-- **Self-hosted (optional profile)** —
-  `docker compose --profile wizard up -d` adds the wizard service against your
-  local Qdrant: `http://localhost:8001/mcp`. It serves the snapshots your
-  `kb-sync` agent already pulled with your key — no hosted access at query
-  time, and locally it stays open while no API keys exist
-  (see the `WIZARD_*` entries in `.env.example`).
+  same key, same account. For a local stack set
+  `CHOPCHAT_GATEWAY_URL=http://127.0.0.1:8001` and no key: the gateway is open
+  while it has no API keys.
+- **Self-hosted** — the gateway is part of the default stack, so
+  `http://127.0.0.1:8001/mcp` is already there. It serves the snapshots your
+  `kb-sync` agent pulled: no hosted access at query time, and nothing metered
+  (a self-host stack has no website bridge). Stop the service and set
+  `KNOWLEDGE_RERANK_PROVIDER=none` if you need a smaller footprint.
 
 Either way the tool is one thing: `search_community_knowledge` — semantic
 search with source metadata and community attribution.
 
 ## What the sync agent does
 
-On start and then once per interval (default: weekly):
+On start and then once per interval (default: weekly — registered mode only):
 
 1. Fetches the **signed manifest** (version, sha256, embedding model) from the
-   knowledge API with your key. Signature verified with Ed25519 when
-   `MANIFEST_VERIFY_KEY` is set in `.env`.
+   knowledge API — anonymously in bootstrap mode, with your key in registered
+   mode. Signature verified with Ed25519 when `MANIFEST_VERIFY_KEY` is set in
+   `.env`.
 2. If there is a new version: restores the snapshot into a *new* physical
    Qdrant collection, then atomically re-points the alias
    (e.g. `td_knowledge` → `td_knowledge_v2026-09-06…`). Your chat keeps
    serving the previous snapshot during the swap.
 3. Prunes superseded snapshot collections. Never touches collections outside
    the platform prefix — OWUI's own uploads stay yours.
-4. Pulls the pinned embedding model into local Ollama if missing, and refuses
-   snapshots built with a different model than `KNOWLEDGE_EMBEDDING_MODEL`.
-5. Installs/updates the attribution filter in OWUI via the admin API (needs
+4. Pulls the pinned embedding model into local Ollama if missing (also done
+   once by the stack itself, via the `ollama-init` one-shot service), and
+   refuses snapshots built with a different model than
+   `KNOWLEDGE_EMBEDDING_MODEL`.
+5. Installs/updates the retrieval filter in OWUI via the admin API (needs
    `WEBUI_ADMIN_EMAIL`/`WEBUI_ADMIN_PASSWORD` in `.env`; otherwise install the
-   filter manually from `agent/src/kb_sync/filters/`).
+   filter manually from the gateway: `curl http://127.0.0.1:8001/v1/filters/td_knowledge_attribution`).
+   The filter is **fetched from the knowledge gateway**, so it is always the
+   exact version the gateway was built against, and the agent points the
+   filter's `KNOWLEDGE_GATEWAY_URL` valve at the local gateway.
+
+In **bootstrap mode** (no key in `.env`) the agent stops after one successful
+pull and idles — `docker compose restart kb-sync` re-checks for a new
+snapshot. In **registered mode** it keeps checking on the weekly interval.
 
 Failure behaviour: if the API is unreachable, the key expired, or a download
 fails, your stack **keeps working** on the last applied snapshot and retries
@@ -126,6 +182,7 @@ with backoff.
 
 ## License
 
-MIT for everything in this repo. The knowledge snapshots are licensed for use
-by registered accounts under the API terms — see
+MIT for everything in this repo. The knowledge snapshots are licensed for
+personal use through the stack's pull mechanism — anonymous for the first
+bootstrap, registered (free) for automatic updates — under the API terms, see
 [docs/api-key.md](docs/api-key.md).

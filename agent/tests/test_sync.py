@@ -1,5 +1,7 @@
 import pytest
+import requests
 
+from kb_sync.stackgate import StackVersionError
 from kb_sync.sync import KnowledgeSynchronizer, SyncError
 from kb_sync.state import StateStore
 
@@ -145,10 +147,27 @@ def test_real_collection_conflict_is_replaced(tmp_path, monkeypatch):
     assert qdrant.aliases["td_knowledge"].startswith("td_knowledge_v")
 
 
+def test_up_to_date_repairs_missing_embedding_model(tmp_path, monkeypatch):
+    # Model vanished (volume wiped between runs) — the up-to-date cycle must
+    # re-pull it, not skip model checks until a new snapshot happens.
+    raw = make_manifest_raw()
+    ollama = FakeOllama(installed={"nomic-embed-text"})
+    cfg, state, sync = make_sync(tmp_path, raw=raw, ollama=ollama, monkeypatch=monkeypatch)
+    sync.run_cycle()
+
+    ollama.installed.clear()
+    ollama.pulled.clear()
+    result = sync.run_cycle()
+
+    assert result.status == "up_to_date"
+    assert ollama.pulled == ["nomic-embed-text"]
+
+
 def test_owui_function_installed(tmp_path, monkeypatch):
     raw = make_manifest_raw()
     owui = FakeOpenWebUI()
     cfg, state, sync = make_sync(tmp_path, raw=raw, openwebui=owui, monkeypatch=monkeypatch)
+    _gateway_get(monkeypatch, FILTER_SOURCE, headers={"X-Filter-Version": "9.9.9"})
 
     sync.run_cycle()
 
@@ -156,6 +175,101 @@ def test_owui_function_installed(tmp_path, monkeypatch):
     assert fn is not None
     assert fn["is_global"] is True
     assert "class Filter" in fn["content"]
+    # The filter is pointed at this stack's gateway, with the requery
+    # decision on — no manual valve editing in OWUI.
+    assert owui.valves["td_knowledge_attribution"] == {
+        "KNOWLEDGE_GATEWAY_URL": "http://knowledge-gateway:8001",
+        "REQUERY_DECISION": "auto",
+    }
+
+
+def test_owui_filter_valves_use_the_configured_gateway(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    owui = FakeOpenWebUI()
+    cfg, state, sync = make_sync(
+        tmp_path,
+        config=make_config(tmp_path, knowledge_gateway_url="http://gateway.internal:8001"),
+        raw=raw, openwebui=owui, monkeypatch=monkeypatch,
+    )
+    _gateway_get(monkeypatch, FILTER_SOURCE)
+
+    sync.run_cycle()
+
+    assert owui.valves["td_knowledge_attribution"]["KNOWLEDGE_GATEWAY_URL"] == \
+        "http://gateway.internal:8001"
+
+
+# ── Filter source: the gateway serves the filter it was built against ────────
+
+
+class _FakeGatewayResponse:
+    def __init__(self, body, status=200, headers=None):
+        self.text = body
+        self.status_code = status
+        self.headers = headers or {}
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.RequestException(f"HTTP {self.status_code}")
+
+
+def _gateway_get(monkeypatch, body, status=200, headers=None):
+    seen = {"url": None}
+
+    def get(url, timeout=None):
+        seen["url"] = url
+        return _FakeGatewayResponse(body, status, headers)
+
+    monkeypatch.setattr("kb_sync.sync.requests.get", get, raising=True)
+    return seen
+
+
+FILTER_SOURCE = "title: X\nversion: 9.9.9\nclass Filter:\n    pass\n"
+
+
+def test_filter_comes_from_the_gateway(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    owui = FakeOpenWebUI()
+    cfg, state, sync = make_sync(tmp_path, raw=raw, openwebui=owui, monkeypatch=monkeypatch)
+    seen = _gateway_get(monkeypatch, FILTER_SOURCE, headers={"X-Filter-Version": "9.9.9"})
+
+    sync.run_cycle()
+
+    assert seen["url"] == "http://knowledge-gateway:8001/v1/filters/td_knowledge_attribution"
+    fn = owui.get_function("td_knowledge_attribution")
+    assert fn is not None
+    assert "version: 9.9.9" in fn["content"]
+
+
+def test_gateway_checksum_mismatch_is_refused(tmp_path, monkeypatch):
+    """The gateway serves the checksum; the agent refuses a corrupt body."""
+    import hashlib
+
+    raw = make_manifest_raw()
+    owui = FakeOpenWebUI()
+    cfg, state, sync = make_sync(tmp_path, raw=raw, openwebui=owui, monkeypatch=monkeypatch)
+    wrong = "f" * 64
+    _gateway_get(monkeypatch, FILTER_SOURCE, headers={"X-Filter-Sha256": wrong})
+
+    sync.run_cycle()
+
+    assert owui.get_function("td_knowledge_attribution") is None
+
+
+def test_unreachable_gateway_keeps_the_installed_filter(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    owui = FakeOpenWebUI()
+    cfg, state, sync = make_sync(tmp_path, raw=raw, openwebui=owui, monkeypatch=monkeypatch)
+
+    def boom(url, timeout=None):
+        raise requests.ConnectionError("gateway down")
+
+    monkeypatch.setattr("kb_sync.sync.requests.get", boom, raising=True)
+
+    sync.run_cycle()  # must not raise — the snapshot still applies
+
+    assert owui.get_function("td_knowledge_attribution") is None
+    assert state.applied_version == raw["payload"]["version"]
 
 
 def test_agent_mode_uploads_verified_download(tmp_path, monkeypatch):
@@ -201,3 +315,56 @@ def _fake_stream_get(artifact: bytes):
         return Response()
 
     return get
+
+
+# ── Stack gate: an old stack never applies a new snapshot ─────────────────────
+
+def test_min_stack_version_blocks_apply_and_touches_nothing(tmp_path, monkeypatch):
+    raw = make_manifest_raw(make_manifest_payload(min_stack_version="0.4.0"))
+    cfg, state, sync = make_sync(tmp_path, raw=raw, monkeypatch=monkeypatch)
+
+    with pytest.raises(StackVersionError, match="Update the self-host stack"):
+        sync.run_cycle()
+
+    assert sync.qdrant.aliases == {}          # nothing restored, nothing swapped
+    assert state.applied_version is None
+
+
+def test_old_gateway_version_blocks_apply(tmp_path, monkeypatch):
+    raw = make_manifest_raw(make_manifest_payload(min_gateway_version="0.2.0"))
+    cfg, state, sync = make_sync(tmp_path, raw=raw, monkeypatch=monkeypatch)
+    monkeypatch.setattr(
+        "kb_sync.sync.GatewayFilterProvider.gateway_version",
+        lambda self, platform: "0.1.0", raising=True,
+    )
+
+    with pytest.raises(StackVersionError, match="knowledge-gateway"):
+        sync.run_cycle()
+
+    assert sync.qdrant.aliases == {}
+
+
+def test_unknown_gateway_version_does_not_block(tmp_path, monkeypatch):
+    # gateway without the header / auth-protected: unknown never blocks
+    raw = make_manifest_raw(make_manifest_payload(min_gateway_version="0.2.0"))
+    cfg, state, sync = make_sync(tmp_path, raw=raw, monkeypatch=monkeypatch)
+    monkeypatch.setattr(
+        "kb_sync.sync.GatewayFilterProvider.gateway_version",
+        lambda self, platform: None, raising=True,
+    )
+
+    result = sync.run_cycle()
+
+    assert result.status == "applied"
+
+
+def test_update_hint_surfaces_without_blocking(tmp_path, monkeypatch):
+    raw = make_manifest_raw(make_manifest_payload(
+        stack_release={"latest": "0.4.0", "url": "https://releases.example"},
+    ))
+    cfg, state, sync = make_sync(tmp_path, raw=raw, monkeypatch=monkeypatch)
+
+    result = sync.run_cycle()
+
+    assert result.status == "applied"          # informational, never blocking
+    assert sync.stack_update["latest"] == "0.4.0"

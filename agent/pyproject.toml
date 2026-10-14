@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kb-sync"
-version = "0.1.0"
+version = "0.2.0"
 description = "Self-host knowledge snapshot synchroniser for the node-ai stack"
 requires-python = ">=3.11"
 dependencies = [
@@ -24,3 +24,7 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+# Import the working-tree agent (this repo's src/), never a pip-electable
+# install of the other platform's kb-sync — both self repos share one
+# machine/CI venv per run, and the package name is identical.
+pythonpath = ["src"]

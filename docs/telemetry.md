@@ -1,40 +1,44 @@
-# Attribution & telemetry (opt-in)
+# Attribution & telemetry (self-host)
 
-The knowledge snapshots carry **contributor metadata inside every vector
-payload** (usernames, roles, thread links). The OWUI filter renders the
-"Contributors (N)" chip purely from that local data — **nothing leaves your
-machine by default**.
+Contributor metadata (user ids, roles, thread links) travels **inside every
+vector payload** of the snapshots, so attribution can be computed locally.
 
-The self-host filter always runs in its offline mode (there is no knowledge
-gateway in the self-host stack — the chip is computed from a direct local
-Qdrant query, exactly one extra embedding per chat).
+## How the chip works here
 
-## Opting in to attribution logging
+Self-host chat retrieval goes through the **local knowledge gateway**
+(`/v1/query`), which returns the chunks *plus the contributors behind them*.
+The OWUI filter renders the "Contributors (N)" chip from that answer. No query
+text, no session ids, and no contributor data ever leave your box by default —
+there is no opt-in switch, because there is nothing to switch on.
 
-Optionally, the filter can log retrievals back to our hosted attribution API
-(query text, session id, retrieved chunk ids). This is what feeds the
-community **leaderboard** and the **revenue share** for forum authors — if you
-find the knowledge useful, opting in sends credit to the people who wrote it.
+## Why local reads never pay anyone
 
-Configure either via **OWUI Admin → Functions → the attribution filter →
-Valves**:
+The community payout ledger is **hosted-only infrastructure**. Concretely:
 
-| Valve | Value |
-|-------|-------|
-| `ATTRIBUTION_API_URL` | hosted attribution API URL (documented on the website dashboard) |
-| `ATTRIBUTION_API_KEY` | your knowledge API key |
+- Your gateway writes its attribution log to the local `gateway_state`
+  volume (SQLite) — useful for your own inspection, unreachable from outside.
+- The gateway image contains the wallet-sync code that credits the hosted
+  ledger, but it is gated behind `ATTRIBUTION_SYNC_ENABLED` **and** an
+  internal website secret. The self-host stack sets neither, so the sync is
+  skipped and logged as skipped.
+- Your `nak_td_…` website key does not authenticate against a local gateway
+  either — it is a hosted-credential. The local gateway is open (anonymous)
+  while it has no API keys of its own.
 
-Leave `ATTRIBUTION_API_URL` empty (default) to stay fully offline.
+This is deliberate: an attribution credit that could be produced on a private
+machine would be trivially farmable. Self-host credit is the chip.
 
 ## Verifying
 
-With telemetry off, no outbound calls to the attribution API occur. You can
-confirm in the container logs: without the valve set you will only see local
-Qdrant/Ollama activity.
+`docker compose logs knowledge-gateway` shows the local attribution writes
+(and the `wallet sync skipped` line, should the payout distribution ever be
+triggered). With no `WEBSITE_INTERNAL_*` variables in the stack, nothing
+leaves the compose network except the weekly snapshot pull from the knowledge
+API.
 
 ## Where the agent's OWUI credentials fit
 
 `kb-sync` uses `WEBUI_ADMIN_EMAIL`/`WEBUI_ADMIN_PASSWORD` **locally** to
-install the filter function into your OWUI — these credentials never leave
-your machine. They are only used against `http://open-webui:8080` inside the
-compose network.
+install the retrieval filter (fetched from the local gateway) into your OWUI
+and to set its valves. These credentials never leave your machine: they are
+only used against `http://open-webui:8080` inside the compose network.

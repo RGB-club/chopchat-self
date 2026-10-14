@@ -30,6 +30,12 @@ logger = logging.getLogger("kb_sync")
 QUICK_DELAYS = (30, 60, 120, 300, 900)
 MAX_QUICK_RETRIES = len(QUICK_DELAYS)
 
+# Bootstrap mode (no KNOWLEDGE_API_KEY): after the one anonymous pull the
+# agent idles — updates must be registered for (key in .env) or come as a
+# manual `docker compose restart kb-sync`, which runs exactly one check.
+BOOTSTRAP_IDLE_SECONDS = 86400
+BOOTSTRAP_REMINDER_SECONDS = 86400  # re-log the registration hint once a day
+
 
 def build_synchronizer(cfg: Config, state: StateStore) -> KnowledgeSynchronizer:
     qdrant = QdrantAdmin(cfg.qdrant_url, timeout=cfg.http_timeout)
@@ -50,7 +56,9 @@ def build_synchronizer(cfg: Config, state: StateStore) -> KnowledgeSynchronizer:
     return KnowledgeSynchronizer(cfg, state, qdrant, ollama, openwebui)
 
 
-def next_delay(consecutive_failures: int, cfg: Config) -> float:
+def next_delay(consecutive_failures: int, cfg: Config, idle: bool = False) -> float:
+    if idle:
+        return float(BOOTSTRAP_IDLE_SECONDS)
     if consecutive_failures == 0:
         return float(cfg.sync_interval_seconds + random.uniform(0, cfg.sync_jitter_seconds))
     if consecutive_failures <= MAX_QUICK_RETRIES:
@@ -67,12 +75,21 @@ def main() -> int:
         return 2
 
     state = StateStore(cfg.state_dir)
-    status = StatusTracker()
+    status = StatusTracker(agent_version=__version__)
     health = HealthServer(status, cfg.health_port)
     health.start()
 
     sync = build_synchronizer(cfg, state)
     stopping = False
+
+    # Anonymous bootstrap: exactly one pull per process run; restarts of the
+    # container are the documented manual "check for updates" action.
+    bootstrap_pending = cfg.bootstrap_mode
+    if bootstrap_pending:
+        logger.info(
+            "bootstrapping anonymously (no KNOWLEDGE_API_KEY) — automatic "
+            "updates need a free account key in .env"
+        )
 
     def _stop(signum, _frame):
         nonlocal stopping
@@ -83,25 +100,60 @@ def main() -> int:
     signal.signal(signal.SIGINT, _stop)
 
     failures = 0
+    idle_bootstrap = False
+    idle_remaining = 0
     while not stopping:
-        try:
-            result = sync.run_cycle()
-            failures = 0
-            status.update(status=result.status, applied_version=state.applied_version,
-                          last_check=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                          last_error=None)
-            logger.info("cycle result: %s %s", result.status, result.detail)
-        except (ManifestFetchError, ManifestError, SyncError) as exc:
-            failures += 1
-            status.update(status="error", last_error=str(exc),
-                          last_check=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-            logger.error("cycle failed (attempt %d): %s", failures, exc)
-        except Exception as exc:  # noqa: BLE001 — keep the loop alive no matter what
-            failures += 1
-            status.update(status="error", last_error=f"unexpected: {exc}")
-            logger.exception("cycle crashed (attempt %d)", failures)
+        if idle_bootstrap:
+            idle_remaining = max(0, idle_remaining - BOOTSTRAP_IDLE_SECONDS)
+            if idle_remaining <= 0:
+                logger.info("bootstrap reminder: %s", cfg.no_key_hint)
+        elif bootstrap_pending:
+            try:
+                result = sync.run_cycle()
+                failures = 0
+                bootstrap_pending = False
+                idle_bootstrap = True
+                idle_remaining = BOOTSTRAP_REMINDER_SECONDS
+                status.update(status=result.status, applied_version=state.applied_version,
+                              stack_update=sync.stack_update,
+                              waiting_for_api_key=True,
+                              last_check=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                              last_error=None)
+                logger.info("cycle result: %s %s", result.status, result.detail)
+                logger.info(
+                    "bootstrap complete — knowledge base is current (version %s). "
+                    "%s Manual update check: docker compose restart kb-sync",
+                    state.applied_version, cfg.no_key_hint,
+                )
+            except (ManifestFetchError, ManifestError, SyncError) as exc:
+                failures += 1
+                status.update(status="error", last_error=str(exc),
+                              last_check=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+                logger.error("bootstrap cycle failed (attempt %d): %s", failures, exc)
+            except Exception as exc:  # noqa: BLE001 — keep the loop alive no matter what
+                failures += 1
+                status.update(status="error", last_error=f"unexpected: {exc}")
+                logger.exception("bootstrap cycle crashed (attempt %d)", failures)
+        else:
+            try:
+                result = sync.run_cycle()
+                failures = 0
+                status.update(status=result.status, applied_version=state.applied_version,
+                              stack_update=sync.stack_update,
+                              last_check=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                              last_error=None)
+                logger.info("cycle result: %s %s", result.status, result.detail)
+            except (ManifestFetchError, ManifestError, SyncError) as exc:
+                failures += 1
+                status.update(status="error", last_error=str(exc),
+                              last_check=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+                logger.error("cycle failed (attempt %d): %s", failures, exc)
+            except Exception as exc:  # noqa: BLE001 — keep the loop alive no matter what
+                failures += 1
+                status.update(status="error", last_error=f"unexpected: {exc}")
+                logger.exception("cycle crashed (attempt %d)", failures)
 
-        delay = next_delay(failures, cfg)
+        delay = next_delay(failures, cfg, idle=idle_bootstrap)
         logger.info("next cycle in %.0fs", delay)
         # Interruptible sleep
         for _ in range(int(delay)):

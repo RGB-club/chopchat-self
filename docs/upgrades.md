@@ -1,0 +1,123 @@
+# Updates & versioning
+
+Three separate things update in this stack, and only one of them is automatic:
+
+| Channel | How it arrives | Automatic? |
+|---|---|---|
+| **Knowledge data** (forum snapshots) | kb-sync pulls a *signed* snapshot weekly into a **new** Qdrant collection, then atomically re-points the alias. Chat keeps serving the previous snapshot during the swap. | Yes (registered mode) |
+| **Stack releases** (compose pins, image tags, this repo) | Git tag + this changelog. You apply it: `git pull && ./scripts/upgrade.sh`. | No — on purpose |
+| **Open WebUI upstream** | We bump the `OPENWEBUI_VERSION` pin in `compose.yaml` only after testing the release against this stack. You can opt ahead yourself. | No |
+
+The design rule: **a self-host stack only changes when its operator changes
+it**, except for knowledge *data*, which is signed, versioned and
+non-breaking by construction.
+
+## Compatibility matrix
+
+Every stack release declares what it was tested against. Current release
+(**v0.3.0**):
+
+| Component | Pinned in | Version | Notes |
+|---|---|---|---|
+| kb-sync (agent) | `.env` / `compose.yaml` | `v0.3.0` | enforces the manifest's stack floors |
+| knowledge-gateway | `.env` / `compose.yaml` | `v0.1.x` | serves the OWUI filter + `X-Gateway-Version` |
+| rerank-service | `.env` / `compose.yaml` | `v0.1.x` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
+| open-webui | `.env` (`OPENWEBUI_VERSION`) | `v0.11.3` | **tested** tag; expected range `v0.11.x` |
+| qdrant | `.env` | `v1.19.0` | |
+| ollama | `.env` | `0.12.6` | embeddings only — its model must match the snapshots |
+| postgres (studio) | `compose.yaml` | `16.10-alpine` | |
+| valkey (studio) | `compose.yaml` | `8.1.3-alpine` | |
+
+### The stack floors (how we protect you from a bad exchange)
+
+When we must ship a breaking change, the published knowledge manifest gains
+**floors** — `min_stack_version` (kb-sync) and `min_gateway_version`
+(gateway). kb-sync compares them against its own version and the gateway's
+`X-Gateway-Version` header **before** applying a new snapshot:
+
+- too old → the cycle refuses, logs the exact update command, and the
+  previously applied snapshot keeps serving. The next cycle retries.
+- already applied → still serving; the floor only guards the *exchange* of
+  versions, not the running one.
+- gateway version unknown (auth-protected filters, older gateway) → the
+  gateway floor is skipped; only an explicitly older version blocks.
+
+## The update flow
+
+```bash
+git pull --ff-only      # compose pins + docs
+./scripts/upgrade.sh    # preflight → pull → up -d → post-checks
+```
+
+If your clone dropped the executable bit: `bash scripts/upgrade.sh` works
+identically.
+
+`scripts/upgrade.sh` in detail:
+
+1. **Preflight** — `docker compose config -q` validates `.env` first. A new
+   required variable fails here, before a half-applied rollout.
+2. **Studio reminder** — with `.env.studio` present it reminds you to back up
+   the Postgres/Qdrant volumes (OWUI majors run their own migrations).
+3. **Repo pull** — `git pull --ff-only`. The pins in `compose.yaml`/`.env`
+   *are* the release; images follow.
+4. **`docker compose pull` + `up -d`** — only changed containers recreated;
+   volumes (Qdrant, OWUI data, kb-sync state, attribution ledger) persist.
+5. **Post-checks** — gateway `http://127.0.0.1:8001/health` and the kb-sync
+   log tail (version, last cycle result, any stack-update hint).
+
+`--dry-run` shows the plan without changing anything. `--no-pull` applies when
+you already pulled the repo.
+
+## What counts as a breaking change
+
+Handled in the changelog and *never* silently:
+
+- **New required `.env` variables** — fail fast (`compose.yaml` uses `:?`),
+  called out under **Upgrade notes**, visible against `.env.example`.
+- **Embedding model change** — kb-sync refuses mismatched snapshots by design;
+  a release that changes models says so and explains the rebuild.
+- **New/renamed services** (a new compose service, a renamed volume) —
+  changelog migration note; volumes are never reused under a new meaning.
+- **OWUI major upgrades** — pinned only after the smoke path passes:
+  filter install, a RAG turn with the Contributors chip, the requery
+  decision, the wizard MCP. Your uploads/users always survive (the volumes
+  stay); the *chat UI* version is what we are cautious about.
+
+## Opting ahead of the tested pin
+
+`OPENWEBUI_VERSION` in `.env` is an override: setting a newer tag than the
+release pins runs a stack we have not tested — you become the tester. Do it
+deliberately, check the release notes, and pin back if misbehaves:
+
+```env
+OPENWEBUI_VERSION=v0.12.0
+```
+
+## Rolling back
+
+```bash
+git checkout <previous tag>   # e.g. v0.2.0
+./scripts/upgrade.sh --no-pull
+```
+
+- The **stack** rolls back with the tag (compose pins + images).
+- **Knowledge data does not roll back**: Qdrant collections are immutable per
+  version and kb-sync never re-applies an older version. After a rollback the
+  alias keeps pointing at the newest snapshot that was applied.
+- If a *new* snapshot was the problem, wait for the fix release — the floors
+  prevent old stacks from applying snapshots they can't use, not the reverse.
+
+## Knowing an update exists
+
+kb-sync logs `stack update available: this stack runs kb-sync X, latest is Y`
+once per cycle (weekly cadence — no nagging), and its health endpoint reports
+the same:
+
+```bash
+docker compose exec kb-sync python - <<'PY'
+import json, urllib.request
+print(json.load(urllib.request.urlopen("http://localhost:8080/healthz")))
+# {"status": "up_to_date", "agent_version": "0.3.0",
+#  "applied_version": "2026-09-06T04:00:00Z", "stack_update": {...} | null, ...}
+PY
+```

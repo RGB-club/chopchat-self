@@ -3,7 +3,26 @@
 Self-host side synchroniser: pulls signed Qdrant collection snapshots from the
 knowledge API, installs them into the local Qdrant via atomic alias swaps,
 keeps the Ollama embedding model pinned to the manifest, and keeps the OWUI
-attribution filter current.
+retrieval filter current.
+
+Runs in two modes: **registered** (an API key in .env — pulls on every cycle,
+weekly by default) and **anonymous bootstrap** (no key — pulls exactly once
+per process run so the first install works without registration, then idles;
+`docker compose restart kb-sync` is the manual update check).
+
+## The filter comes from the gateway
+
+There is no vendored filter in this repo. On every cycle the agent fetches the
+retrieval filter from the local knowledge gateway
+(`GET {KNOWLEDGE_GATEWAY_URL}/v1/filters/{func_id}`), verifies the served
+checksum, installs/updates it in OWUI and points its `KNOWLEDGE_GATEWAY_URL`
+valve at the local gateway (requery decision on). Hosted and self-host stacks
+therefore run the same filter bytes, by construction — the drift that a copied
+file produced is impossible.
+
+If the gateway cannot serve the filter (down, wrong image), the agent logs one
+warning and keeps the previously installed function: the stack keeps serving
+the last snapshot, and the next cycle retries.
 
 ## Development
 
@@ -12,16 +31,16 @@ pip install -e ".[dev]"
 pytest
 ```
 
-Tests are hermetic — fakes for Qdrant/Ollama/OWUI, real Ed25519 signing via
-PyNaCl. No network, no Docker needed.
+Tests are hermetic — fakes for Qdrant/Ollama/OWUI plus a stubbed gateway
+response, no network, no Docker needed.
 
 ## Build & publish
 
-Handled by `.github/workflows/publish-agent.yml` (tests → GHCR `v0.1` tag on
+Handled by `.github/workflows/publish-agent.yml` (tests → GHCR `v0.3` tag on
 main, `latest` on releases). Manual build:
 
 ```bash
-docker build -t ghcr.io/justrtfm-ai/kb-sync-chopchat:v0.1 .
+docker build -t ghcr.io/justrtfm-ai/kb-sync-chopchat:v0.3 .
 ```
 
 ## Configuration (environment)
@@ -30,10 +49,11 @@ docker build -t ghcr.io/justrtfm-ai/kb-sync-chopchat:v0.1 .
 |----------|----------|---------|---------|
 | `PLATFORM` | yes | — | `td` (fixed by compose.yaml) |
 | `KNOWLEDGE_API_URL` | yes | — | website base URL serving `/api/knowledge/manifest` |
-| `KNOWLEDGE_API_KEY` | yes | — | `nak_<platform>_…` key from the website |
+| `KNOWLEDGE_API_KEY` | no | — | `nak_<platform>_…` key from the website. **Empty = anonymous bootstrap mode**: one pull per run (first install / manual checks), then idle — no automatic update cycle |
 | `QDRANT_URL` | no | `http://qdrant:6333` | local Qdrant admin REST |
 | `OLLAMA_URL` | no | `http://ollama:11434` | local Ollama |
 | `KNOWLEDGE_EMBEDDING_MODEL` | no | `nomic-embed-text` | must match the manifest |
+| `KNOWLEDGE_GATEWAY_URL` | no | `http://knowledge-gateway:8001` | the knowledge gateway that serves `/v1/filters` (and the OWUI filter's valve target) |
 | `OPENWEBUI_URL` | no | — | enables OWUI function auto-install |
 | `OPENWEBUI_ADMIN_EMAIL` / `_PASSWORD` | no | — | OWUI admin credentials (local only) |
 | `MANIFEST_VERIFY_KEY` | no | — | Ed25519 public key (hex); unset = warn-only |

@@ -27,6 +27,7 @@ def make_config(tmp_path, **overrides) -> Config:
         health_port=0,
         recover_mode="server",
         http_timeout=5,
+        knowledge_gateway_url="http://knowledge-gateway:8001",
     )
     defaults.update(overrides)
     return Config(**defaults)
@@ -104,17 +105,23 @@ class FakeOllama:
 class FakeOpenWebUI:
     def __init__(self):
         self.functions: dict[str, dict] = {}
+        self.valves: dict[str, dict] = {}
 
     def get_function(self, func_id):
         return self.functions.get(func_id)
 
-    def upsert_filter(self, func_id, name, content, description=""):
+    def upsert_filter(self, func_id, name, content, description="", valves=None):
         created = func_id not in self.functions
         self.functions[func_id] = {
             "id": func_id, "name": name, "content": content,
             "is_global": True,
         }
+        if valves:
+            self.set_valves(func_id, valves)
         return created
+
+    def set_valves(self, func_id, valves):
+        self.valves[func_id] = dict(valves)
 
 
 def make_manifest_payload(**overrides) -> dict:

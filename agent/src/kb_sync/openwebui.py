@@ -1,4 +1,4 @@
-"""Open WebUI admin client — installs/updates the attribution filter function.
+"""Open WebUI admin client — installs/updates the retrieval filter function.
 
 Uses OWUI's admin REST API:
     POST /api/v1/auths/signin
@@ -6,6 +6,7 @@ Uses OWUI's admin REST API:
     POST /api/v1/functions/create
     POST /api/v1/functions/id/{id}/update
     POST /api/v1/functions/id/{id}/toggle/global
+    POST /api/v1/functions/id/{id}/valves/update
 
 Requires OPENWEBUI_ADMIN_EMAIL / OPENWEBUI_ADMIN_PASSWORD. If they are not
 configured the synchroniser skips function management (install the filter
@@ -81,8 +82,20 @@ class OpenWebUIAdmin:
                 return fn
         return None
 
-    def upsert_filter(self, func_id: str, name: str, content: str, description: str = "") -> bool:
-        """Create or update a filter function. Returns True if it was created."""
+    def upsert_filter(
+        self,
+        func_id: str,
+        name: str,
+        content: str,
+        description: str = "",
+        valves: dict | None = None,
+    ) -> bool:
+        """Create or update a filter function. Returns True if it was created.
+
+        ``valves`` are applied after the install so the filter can be pointed
+        at this stack's gateway (and other deployment-specific settings)
+        without an operator editing it in the OWUI UI.
+        """
         existing = self.get_function(func_id)
         form = {
             "name": name,
@@ -103,4 +116,26 @@ class OpenWebUIAdmin:
         if fn is not None and not fn.get("is_global"):
             logger.info("owui: enabling global flag for %s", func_id)
             self._request("POST", f"/api/v1/functions/id/{func_id}/toggle/global")
+
+        if valves:
+            self.set_valves(func_id, valves)
         return created
+
+    def set_valves(self, func_id: str, valves: dict) -> None:
+        """Write function valves. Warns (never raises) if OWUI lacks the route.
+
+        A filter that cannot get its gateway URL fails open into "Knowledge
+        unavailable", which is exactly the silent-degradation case the valves
+        exist to prevent — so the log line is deliberately loud.
+        """
+        try:
+            self._request("POST", f"/api/v1/functions/id/{func_id}/valves/update",
+                          json={"valves": valves})
+            logger.info("owui: valves set for %s: %s", func_id,
+                        ", ".join(sorted(valves)))
+        except OpenWebUIError as exc:
+            logger.warning(
+                "owui: could not set valves for %s (%s) — set them in OWUI "
+                "Admin → Functions → %s: %s",
+                func_id, exc, func_id, valves,
+            )

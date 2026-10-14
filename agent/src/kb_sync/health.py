@@ -13,9 +13,14 @@ logger = logging.getLogger(__name__)
 class StatusTracker:
     """Thread-safe status snapshot shared between the sync loop and the health server."""
 
-    def __init__(self):
-        self._lock = threading.Lock()
-        self._status: dict = {"status": "starting", "applied_version": None, "last_error": None}
+    def __init__(self, agent_version: str | None = None):
+        self._status: dict = {
+            "status": "starting",
+            "agent_version": agent_version,
+            "applied_version": None,
+            "stack_update": None,
+            "last_error": None,
+        }
 
     def update(self, **fields) -> None:
         with self._lock:

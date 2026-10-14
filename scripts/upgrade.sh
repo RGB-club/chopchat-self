@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Safe update of the ChopChat self-host stack.
+#
+# What this does, in order:
+#   1. preflight: `docker compose config -q` validates .env BEFORE anything
+#      changes (missing required vars fail here, not half-applied)
+#   2. (studio profile) reminds you to back up Postgres/Qdrant first
+#   3. git pull --ff-only the repo (compose pins + docs move in lockstep)
+#   4. docker compose pull (new image versions)
+#   5. docker compose up -d (only changed containers are recreated)
+#   6. post-checks: gateway /health, kb-sync logs
+#
+# Knowledge DATA is not touched here: kb-sync updates snapshots by itself
+# (weekly, signed, atomic alias swap).
+#
+# Usage:   ./scripts/upgrade.sh            # interactive update
+#          ./scripts/upgrade.sh --dry-run  # show the plan, change nothing
+#          ./scripts/upgrade.sh --no-pull  # skip git pull (you pulled already)
+#
+# Rollback: git checkout <previous tag> && ./scripts/upgrade.sh --no-pull
+# (see docs/upgrades.md — the stack, not the knowledge data, rolls back).
+
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+DRY_RUN=0
+DO_PULL=1
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=1 ;;
+    --no-pull) DO_PULL=0 ;;
+    *) echo "unknown flag: $arg" >&2; exit 2 ;;
+  esac
+done
+
+say()  { printf '\n\033[1m== %s\033[0m\n' "$*"; }
+warn() { printf '\033[33m! %s\033[0m\n' "$*"; }
+
+# ── 1. preflight — never change a stack we cannot validate ────────────────────
+say "preflight"
+if [ ! -f compose.yaml ]; then
+  echo "compose.yaml not found — run this from the self-host repo root." >&2
+  exit 1
+fi
+if [ ! -f .env ]; then
+  warn ".env missing — copy .env.example to .env and fill it in first."
+  exit 1
+fi
+if ! docker compose config -q; then
+  echo "compose config failed — .env is incomplete (see the error above)." >&2
+  exit 1
+fi
+echo "compose config OK"
+
+# ── 2. studio profile: databases persist across upgrades — back them up ───────
+if [ -f .env.studio ]; then
+  say "studio profile detected"
+  warn "You are running the scaled profile (Postgres + Valkey)."
+  warn "Back up the database volumes BEFORE upgrading (an OWUI major bump runs"
+  warn "its own migrations):"
+  echo "    docker compose --profile studio exec postgres \\"
+  echo "      pg_dump -U \"\$POSTGRES_USER\" \"\$POSTGRES_DB\" > pg-backup-\$(date +%F).sql"
+  echo "    docker compose exec qdrant tar czf - /qdrant/storage > qdrant-backup-\$(date +%F).tar.gz"
+  warn "Qdrant knowledge collections are rebuildable from snapshots; the OWUI"
+  warn "database (uploads, users) is not."
+  if [ "$DRY_RUN" = "0" ]; then
+    read -r -p "Backup done? [y/N] " answer
+    case "$answer" in
+      y|Y) ;;
+      *) echo "aborted — no changes were made."; exit 1 ;;
+    esac
+  fi
+fi
+
+# ── 3. repo update — compose pins are the release ──────────────────────────────
+if [ "$DO_PULL" = "1" ]; then
+  say "repo update"
+  if [ -d .git ]; then
+    BEFORE=$(git rev-parse --short HEAD)
+    git pull --ff-only
+    AFTER=$(git rev-parse --short HEAD)
+    if [ "$BEFORE" = "$AFTER" ]; then
+      echo "no repo changes (image pins unchanged — you may still be behind on IMAGES)"
+    fi
+    echo "release notes: $(git describe --tags --abbrev=0 2>/dev/null || echo 'untagged') — see CHANGELOG.md"
+  else
+    warn "not a git checkout — update compose.yaml / .env.example manually,"
+    warn "or re-clone the release you want."
+  fi
+fi
+
+# ── 4+5. apply ────────────────────────────────────────────────────────────────
+say "image pull"
+docker compose pull
+
+say "resolved pins (what will run)"
+docker compose config --images 2>/dev/null || true
+
+if [ "$DRY_RUN" = "1" ]; then
+  say "dry run — nothing was recreated"
+  exit 0
+fi
+
+say "rolling out"
+docker compose up -d
+
+# ── 6. post-checks ────────────────────────────────────────────────────────────
+say "post-checks"
+GATEWAY_PORT="${GATEWAY_PORT:-8001}"
+if command -v curl >/dev/null 2>&1; then
+  echo "gateway /health:"
+  curl -fsS "http://127.0.0.1:${GATEWAY_PORT}/health" && echo
+else
+  warn "curl not found — check http://127.0.0.1:${GATEWAY_PORT}/health manually"
+fi
+echo
+echo "kb-sync (version + last cycle):"
+docker compose logs --tail=15 kb-sync 2>/dev/null | grep -E "kb-sync [0-9]|cycle result|stack update|ERROR" || \
+  docker compose logs --tail=15 kb-sync
+
+say "done"
+echo "Rollback if something is wrong:"
+echo "    git checkout <previous tag> && ./scripts/upgrade.sh --no-pull"
+echo "Details: docs/upgrades.md"

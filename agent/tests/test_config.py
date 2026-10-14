@@ -24,9 +24,24 @@ def test_loads_minimal_config_with_defaults(tmp_path):
     assert cfg.sync_interval_seconds == 604800
 
 
-def test_missing_api_key_raises():
-    with pytest.raises(ConfigError, match="KNOWLEDGE_API_KEY"):
-        load_config(base_env(KNOWLEDGE_API_KEY=""))
+def test_missing_api_key_is_bootstrap_mode():
+    # First run without registration: no key → anonymous bootstrap mode.
+    cfg = load_config(base_env(KNOWLEDGE_API_KEY=""))
+    assert cfg.knowledge_api_key == ""
+    assert cfg.bootstrap_mode is True
+
+
+def test_placeholder_api_key_is_bootstrap_mode():
+    # The old .env.example told users to paste over a placeholder — a machine
+    # that still carries it bootstraps anonymously instead of 401-looping.
+    cfg = load_config(base_env(KNOWLEDGE_API_KEY="nak_td_paste-your-key-here"))
+    assert cfg.bootstrap_mode is True
+
+
+def test_valid_key_is_registered_mode():
+    cfg = load_config(base_env(KNOWLEDGE_API_KEY="nak_td_" + "a" * 48))
+    assert cfg.knowledge_api_key == "nak_td_" + "a" * 48
+    assert cfg.bootstrap_mode is False
 
 
 def test_invalid_platform_raises():

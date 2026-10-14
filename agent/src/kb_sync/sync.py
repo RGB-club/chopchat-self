@@ -10,12 +10,14 @@ from pathlib import Path
 
 import requests
 
+from . import __version__
 from .config import Config
 from .manifest import Manifest, ManifestError, fetch_manifest, parse_manifest
 from .ollama import OllamaError, OllamaAdmin
 from .openwebui import OpenWebUIAdmin, OpenWebUIError
 from .qdrant import QdrantAdmin, QdrantError
 from .signing import verify_manifest_signature
+from .stackgate import check_stack_compat, stack_update_hint
 from .state import StateStore
 
 logger = logging.getLogger(__name__)
@@ -53,9 +55,17 @@ class KnowledgeSynchronizer:
         self.qdrant = qdrant
         self.ollama = ollama
         self.openwebui = openwebui
-        self._filter_provider = filter_content_provider or self._bundled_filter_content
+        self._filter_provider = filter_content_provider or GatewayFilterProvider(config)
+        # Latest stack-release hint from the manifest (None when current) —
+        # read by the main loop into the /healthz status snapshot.
+        self._stack_update: dict | None = None
 
     # ── Public API ────────────────────────────────────────────────────────────
+
+    @property
+    def stack_update(self) -> dict | None:
+        """The manifest's stack_release when this stack is behind it."""
+        return self._stack_update
 
     def run_cycle(self) -> SyncResult:
         raw = fetch_manifest(
@@ -76,9 +86,27 @@ class KnowledgeSynchronizer:
                 "in .env (and RAG_EMBEDDING_MODEL accordingly) before applying this snapshot."
             )
 
+        # informational only: never blocks, never auto-updates anything
+        self._stack_update = stack_update_hint(__version__, manifest)
+        if self._stack_update:
+            logger.info(
+                "stack update available: this stack runs kb-sync %s, latest is %s "
+                "(%s) — update at your convenience: git pull && ./scripts/upgrade.sh",
+                __version__, self._stack_update.get("latest"),
+                self._stack_update.get("url") or "docs/upgrades.md",
+            )
+
         if manifest.version == self.state.applied_version:
+            # Model + filter converge on every cycle, not only on apply: if
+            # the model pull (ollama-init or a previous cycle) ever failed,
+            # the next weekly check repairs it with a cheap /api/tags call.
+            self.ensure_embedding_model(manifest)
             self.ensure_functions()
             return SyncResult("up_to_date", f"version {manifest.version} already applied")
+
+        # Gate BEFORE anything is written: a stack that is too old for this
+        # snapshot keeps serving the previous one and retries next cycle.
+        self.check_stack_gate(manifest)
 
         logger.info("sync: new knowledge version %s (collection %s)",
                     manifest.version, manifest.collection)
@@ -96,9 +124,16 @@ class KnowledgeSynchronizer:
         if self.openwebui is None:
             return
         func_id = FUNCTION_ID_BY_PLATFORM[self.cfg.platform]
-        content = self._filter_provider(self.cfg.platform)
-        if not content:
-            logger.warning("owui: no bundled filter for platform %r — skipping", self.cfg.platform)
+        try:
+            content = self._filter_provider(self.cfg.platform)
+        except Exception as exc:
+            # Gateway unreachable (or not serving filters): keep whatever is
+            # installed — the next weekly cycle (or a restart) retries.
+            logger.warning(
+                "owui: gateway could not serve the filter for %s (%s) — keeping "
+                "the installed filter until the next cycle",
+                func_id, exc,
+            )
             return
         try:
             self.openwebui.upsert_filter(
@@ -107,13 +142,44 @@ class KnowledgeSynchronizer:
                 content=content,
                 description=(
                     "Attribution + contributors chip for the pulled community knowledge base. "
-                    "Installed and kept current by kb-sync."
+                    "Installed and kept current by kb-sync from the knowledge gateway."
                 ),
+                valves=self._filter_valves(),
             )
         except OpenWebUIError as exc:
             logger.warning("owui: function upsert failed (chat still works): %s", exc)
 
+    def _filter_valves(self) -> dict:
+        """Valves the filter needs to talk to THIS stack.
+
+        The gateway always answers, so the filter must point at it. The
+        requery decision is on: it keeps acknowledgment-only turns from
+        retrieving anything (and, on hosted, claiming a knowledge query).
+        """
+        return {
+            "KNOWLEDGE_GATEWAY_URL": self.cfg.knowledge_gateway_url,
+            "REQUERY_DECISION": "auto",
+        }
+
     # ── Internals ─────────────────────────────────────────────────────────────
+
+    def check_stack_gate(self, manifest: Manifest) -> None:
+        """Refuse a new snapshot this stack is too old for (StackVersionError).
+
+        Only runs on the apply path: an already-applied snapshot keeps serving
+        on an old stack until the operator updates — the gate protects the
+        exchange of versions, not the running one.
+        """
+        try:
+            gateway_version = self._filter_provider.gateway_version(self.cfg.platform)
+        except Exception as exc:  # noqa: BLE001 — unknown version never blocks
+            logger.info("stack gate: gateway version unknown (%s) — skipping the gateway floor", exc)
+            gateway_version = None
+        check_stack_compat(
+            agent_version=__version__,
+            gateway_version=gateway_version,
+            manifest=manifest,
+        )
 
     def ensure_embedding_model(self, manifest: Manifest) -> None:
         try:
@@ -207,13 +273,80 @@ class KnowledgeSynchronizer:
         except QdrantError as exc:
             logger.warning("sync: prune failed (non-fatal): %s", exc)
 
-    @staticmethod
-    def _bundled_filter_content(platform: str) -> str:
-        path = Path(__file__).parent / "filters" / f"{platform}_knowledge_retrieval_filter.py"
+    # ── Filter source ──────────────────────────────────────────────────────────
+
+
+class GatewayFilterProvider:
+    """Fetch the OWUI filter from the knowledge gateway.
+
+    The gateway serves the exact filter it was built against
+    (``GET /v1/filters/{func_id}``), so the retrieval filter and the retrieval
+    service can never disagree — one artifact for hosted and self-host.  The
+    response carries version + sha256 headers; both are logged so an operator
+    can see what is installed in chat.  ``X-Gateway-Version`` (the gateway
+    image's own version) is probed separately by the stack gate.
+    """
+
+    def __init__(self, config):
+        self.cfg = config
+
+    def __call__(self, platform: str) -> str:
+        source, version, digest, _gw_version = self._fetch(platform)
+        return source
+
+    def gateway_version(self, platform: str) -> str | None:
+        """The gateway image version from X-Gateway-Version, None if unknown.
+
+        Unknown is a normal state (older gateway without the header, filters
+        auth-protected, gateway briefly down) and never blocks a sync — only
+        an explicitly older version does.
+        """
         try:
-            return path.read_text(encoding="utf-8")
-        except OSError:
-            return ""
+            _source, _version, _digest, gw_version = self._fetch(platform)
+        except Exception:
+            return None
+        return gw_version or None
+
+    def _fetch(self, platform: str) -> tuple[str, str, str, str | None]:
+        func_id = FUNCTION_ID_BY_PLATFORM.get(platform)
+        if not func_id:
+            raise KeyError(f"unsupported platform {platform!r}")
+        url = f"{self.cfg.knowledge_gateway_url}/v1/filters/{func_id}"
+        try:
+            response = requests.get(url, timeout=self.cfg.http_timeout)
+        except requests.RequestException as exc:
+            raise RuntimeError(f"gateway unreachable at {url}: {exc}") from exc
+        if response.status_code == 404:
+            raise RuntimeError(
+                f"gateway serves no filter {func_id!r} — is the right image running?"
+            )
+        if response.status_code in (401, 403):
+            raise RuntimeError(
+                f"gateway requires an API key for {func_id!r} — set "
+                "KNOWLEDGE_API_KEY (the gateway's own key) or open it with "
+                "KNOWLEDGE_ALLOW_ANONYMOUS=1"
+            )
+        response.raise_for_status()
+        source = response.text
+        served_sha = response.headers.get("X-Filter-Sha256")
+        if served_sha:
+            local_sha = hashlib.sha256(source.encode("utf-8")).hexdigest()
+            if local_sha != served_sha:
+                raise RuntimeError(
+                    "filter checksum mismatch from the gateway — refusing to install"
+                )
+        logger.info(
+            "owui: filter %s v%s (sha256 %s…, gateway %s) from the gateway",
+            func_id, response.headers.get("X-Filter-Version", "?"),
+            (served_sha or "n/a")[:12],
+            response.headers.get("X-Gateway-Version", "?"),
+        )
+        return (
+            source,
+            response.headers.get("X-Filter-Version", ""),
+            served_sha or "",
+            response.headers.get("X-Gateway-Version"),
+        )
 
 
 def parse_and_verify(raw: dict, verify_key: str | None) -> Manifest:

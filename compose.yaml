@@ -2,6 +2,10 @@
 #
 # Default profile (single user / small studio):
 #   open-webui (SQLite) + qdrant + ollama (embedding only) + kb-sync
+#   + knowledge-gateway + rerank   ← the same retrieval stack the hosted
+#                                     service runs: hybrid search, reranking,
+#                                     requery decisions and the Contributors
+#                                     chip all work out of the box
 #
 # Scaled variant (studios):
 #   docker compose --profile studio up -d
@@ -55,6 +59,8 @@ services:
         condition: service_started
       ollama:
         condition: service_started
+      ollama-init:
+        condition: service_completed_successfully
       kb-sync:
         condition: service_started
     networks:
@@ -82,15 +88,54 @@ services:
     networks:
       - stack
 
-  # ── kb-sync (pulls scheduled knowledge snapshots, installs OWUI filter) ────
+  # ── Ollama init (one-shot: pull the embedding model) ───────────────────────
+  # The RAG embedding model must exist inside the ollama container before the
+  # first question or the first snapshot install. This one-shot sidecar waits
+  # for the ollama server, pulls the model (a no-op when already present) and
+  # exits; open-webui + kb-sync start once it is done.
+  ollama-init:
+    image: ollama/ollama:${OLLAMA_VERSION:-0.12.6}   # same image = has the CLI
+    container_name: chopchat-ollama-init
+    restart: "no"
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST:      "http://ollama:11434"
+      OLLAMA_INIT_MODEL: "${KNOWLEDGE_EMBEDDING_MODEL:-nomic-embed-text}"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        i=0; until ollama ls >/dev/null 2>&1; do
+          i=$$((i+1)); if [ $$i -ge 60 ]; then echo "ollama-init: ollama server unreachable after 5 min" >&2; exit 1; fi
+          sleep 5
+        done
+        i=0; until ollama pull "$$OLLAMA_INIT_MODEL"; do
+          i=$$((i+1)); if [ $$i -ge 5 ]; then echo "ollama-init: could not pull $$OLLAMA_INIT_MODEL (registry unreachable?)" >&2; exit 1; fi
+          sleep 30
+        done
+        echo "ollama-init: embedding model ready: $$OLLAMA_INIT_MODEL"
+    networks:
+      - stack
+
+  # ── kb-sync (pulls knowledge snapshots, installs OWUI filter) ──────────────
+  # Without KNOWLEDGE_API_KEY the agent runs in anonymous bootstrap mode:
+  # it pulls the current snapshot once (works without an account) and then
+  # idles — automatic weekly updates need a key (register at the website),
+  # manual update = `docker compose restart kb-sync`.
+  #
+  # The OWUI retrieval filter is installed FROM the gateway — the exact filter
+  # that gateway was built against, no vendored copy to drift. It then points
+  # the filter's KNOWLEDGE_GATEWAY_URL valve at the local gateway and turns the requery
+  # decision on, which is also what keeps a hosted-style "skip this turn"
+  # behaviour (and its budget savings) working here.
   kb-sync:
-    image: ${KB_SYNC_IMAGE:-ghcr.io/justrtfm-ai/kb-sync-chopchat:v0.1}
+    image: ${KB_SYNC_IMAGE:-ghcr.io/justrtfm-ai/kb-sync-chopchat:v0.3}
     container_name: chopchat-kb-sync
     restart: unless-stopped
     environment:
       PLATFORM:                 "td"
       KNOWLEDGE_API_URL:        "${KNOWLEDGE_API_URL:?set KNOWLEDGE_API_URL in .env}"
-      KNOWLEDGE_API_KEY:        "${KNOWLEDGE_API_KEY:?set KNOWLEDGE_API_KEY in .env}"
+      KNOWLEDGE_API_KEY:        "${KNOWLEDGE_API_KEY:-}"
       QDRANT_URL:               "http://qdrant:6333"
       OLLAMA_URL:               "http://ollama:11434"
       OPENWEBUI_URL:            "http://open-webui:8080"
@@ -101,6 +146,8 @@ services:
       SYNC_INTERVAL_SECONDS:    "${SYNC_INTERVAL_SECONDS:-604800}"
       STATE_DIR:                "/data"
       HEALTH_PORT:              "8080"
+      # ── OWUI filter: installed from the gateway that serves retrieval ────
+      KNOWLEDGE_GATEWAY_URL:    "http://knowledge-gateway:8001"
     volumes:
       - kb_sync_state:/data
     healthcheck:
@@ -108,40 +155,57 @@ services:
       interval: 60s
       timeout: 5s
       retries: 3
-      start_period: 30s
+      start_period: 5m
+    depends_on:
+      ollama-init:
+        condition: service_completed_successfully
+      qdrant:
+        condition: service_started
+      ollama:
+        condition: service_started
+      knowledge-gateway:
+        condition: service_healthy
     networks:
       - stack
 
-  # ── ChopChat Wizard (knowledge-only MCP, optional profile) ─────────────────
-  # IDE agents (VS Code, Claude Code, Cursor, ...) get the same community
-  # knowledge the chat uses — deliberately NO patch-editing tooling.
-  #   Streamable HTTP:  http://localhost:8001/mcp   (open while no API keys exist)
-  #   stdio proxy:      docker compose --profile wizard run --rm wizard \
-  #                       python -m pipeline.api.mcp_server \
-  #                       --gateway-url http://wizard:8001 --name chopchat-wizard
-  # Enable:  docker compose --profile wizard up -d
-  # (requires the knowledge-gateway image — see WIZARD_IMAGE in .env.example)
-  # The gateway also serves chat retrieval (/v1/query) and the Phase 2/3
-  # reranking + requery decisions — point the OWUI filter's
-  # KNOWLEDGE_GATEWAY_URL valve at http://wizard:8001 when enabled.
-  wizard:
-    image: ${WIZARD_IMAGE:-ghcr.io/justrtfm-ai/knowledge-gateway:v0.1}
-    container_name: chopchat-wizard
+  # ── Knowledge gateway (retrieval, MCP, requery, attribution chip) ───────────
+  # The same image the hosted deployment runs, published from the private
+  # pipeline repo — one artifact, no version drift between hosted and self.
+  #
+  #   /v1/query          every knowledge read (OWUI chat, MCP, REST)
+  #   /v1/requery        the multi-turn decision ("can I skip this turn?")
+  #   /v1/filters        the matching OWUI filter, served by this gateway —
+  #                      kb-sync installs exactly this version, so the filter
+  #                      and gateway can never disagree
+  #   /mcp               streamable-HTTP MCP endpoint (search_community_knowledge)
+  #
+  # Ports stay on loopback: IDE clients run on this machine, so there is no
+  # reason to expose the gateway to the LAN.
+  knowledge-gateway:
+    image: ${GATEWAY_IMAGE:-ghcr.io/justrtfm-ai/knowledge-gateway:v0.1}
+    container_name: chopchat-knowledge-gateway
     restart: unless-stopped
-    profiles: ["wizard"]
     environment:
-      WIZARD_NAME:                 "chopchat-wizard"
+      WIZARD_NAME:                 "${WIZARD_NAME:-chopchat-wizard}"
       QDRANT_URL:                  "http://qdrant:6333"
       EMBEDDING_BASE_URL:          "http://ollama:11434"
       EMBEDDING_MODEL:             "${KNOWLEDGE_EMBEDDING_MODEL:-nomic-embed-text}"
       KNOWLEDGE_DEFAULT_COLLECTION: "td_knowledge"
-      KNOWLEDGE_ALLOW_ANONYMOUS:   "${WIZARD_ALLOW_ANONYMOUS:-1}"
-      KNOWLEDGE_ANONYMOUS_DAILY_QUOTA: "${WIZARD_DAILY_QUOTA:-0}"
+      KNOWLEDGE_ALLOW_ANONYMOUS:   "${KNOWLEDGE_ALLOW_ANONYMOUS:-1}"
+      KNOWLEDGE_ANONYMOUS_DAILY_QUOTA: "${KNOWLEDGE_ANONYMOUS_DAILY_QUOTA:-0}"
+      # Optional: this image's version string — reported by /health and the
+      # X-Gateway-Version header, where kb-sync reads it to enforce the
+      # manifest's min_gateway_version floor. Empty → "dev" (gateway default).
+      GATEWAY_VERSION:             "${GATEWAY_VERSION:-}"
+      # Attribution writes here and NEVER leaves the box: this image carries
+      # no website bridge by default, so local reads pay nobody — the
+      # Contributors chip is the only credit self-host produces.
       ATTRIBUTION_DB_PATH:         "/data/attribution.db"
       # ── Reranking (Phase 2) ────────────────────────────────────────────
       # Local-model rerankers run in the separate rerank service; API
-      # rerankers (Jev etc.) run in-process. Default: no reranking.
-      KNOWLEDGE_RERANK_PROVIDER:   "${KNOWLEDGE_RERANK_PROVIDER:-none}"
+      # rerankers (Jev etc.) run in-process. Default = the CPU bench-verdict
+      # arm. Set to `none` on small hosts to skip reranking entirely.
+      KNOWLEDGE_RERANK_PROVIDER:   "${KNOWLEDGE_RERANK_PROVIDER:-rerank_http}"
       RERANK_SERVICE_URL:          "http://rerank:8002"
       KNOWLEDGE_RERANK_MODEL:      "${KNOWLEDGE_RERANK_MODEL:-crossencoder_minilm}"
       KNOWLEDGE_RERANK_TOP_N:      "${KNOWLEDGE_RERANK_TOP_N:-20}"
@@ -162,22 +226,30 @@ services:
       KNOWLEDGE_REQUERY_FALLBACK:  "${KNOWLEDGE_REQUERY_FALLBACK:-heuristic}"
       REQUERY_SKIP_THRESHOLD:      "${REQUERY_SKIP_THRESHOLD:-0.70}"
       KNOWLEDGE_ACCOUNT_REQUERY_PROVIDERS: "${KNOWLEDGE_ACCOUNT_REQUERY_PROVIDERS:-jev_noul}"
+      KNOWLEDGE_MAX_CONCURRENT_PER_ACCOUNT: "${KNOWLEDGE_MAX_CONCURRENT_PER_ACCOUNT:-3}"
     ports:
-      - "${WIZARD_PORT:-8001}:8001"
+      - "127.0.0.1:${GATEWAY_PORT:-8001}:8001"
     volumes:
-      - wizard_state:/data
+      - gateway_state:/data
     networks:
       - stack
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   # ── Rerank service (all local-model rerankers; the gateway stays ML-free) ──
   # Serves the gateway's rerank_http provider (also the fallback arm when a
-  # hosted reranker fails). Same wizard profile (only useful together).
-  # CPU-viable default arm (bench verdict); GPU hosts add qwen3_reranker_4b.
+  # hosted reranker fails). CPU-viable default arm (bench verdict); GPU hosts
+  # add qwen3_reranker_4b. Small hosts can stop it and set
+  # KNOWLEDGE_RERANK_PROVIDER=none.
   rerank:
     image: ${RERANK_IMAGE:-ghcr.io/justrtfm-ai/rerank-service:v0.1}
     container_name: chopchat-rerank
     restart: unless-stopped
-    profiles: ["wizard"]
     environment:
       RERANK_ALLOWED_PROVIDERS: "${RERANK_ALLOWED_PROVIDERS:-crossencoder_minilm}"
       QWEN3_RERANK_INSTRUCTION: "${QWEN3_RERANK_INSTRUCTION:-}"
@@ -240,8 +312,8 @@ volumes:
   ollama_data:    # embedding model cache
   owui_data:      # OWUI SQLite (default) / uploads
   kb_sync_state:  # agent state (applied version, last check)
-  hf_cache:       # rerank service model weights (wizard profile)
-  wizard_state:   # wizard profile: gateway attribution DB (sqlite)
+  hf_cache:       # rerank service model weights
+  gateway_state:  # local attribution ledger (sqlite) — never leaves the box
   postgres_data:  # studio profile: OWUI primary DB
   valkey_data:    # studio profile: sessions/token revocation/websockets
 

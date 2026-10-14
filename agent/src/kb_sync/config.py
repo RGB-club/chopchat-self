@@ -2,13 +2,30 @@
 
 from __future__ import annotations
 
+import logging
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from . import SUPPORTED_PLATFORMS
 
 RECOVER_MODES = ("server", "agent")
+
+logger = logging.getLogger(__name__)
+
+# Registration is OPTIONAL: an empty/placeholder KNOWLEDGE_API_KEY runs the
+# agent in anonymous bootstrap mode (one pull per process run, then idle — no
+# automatic update cycle). Key shape: nak_<platform>_<48hex>; the .env.example
+# placeholder ("…paste-your-key-here") is treated as unset.
+_API_KEY_RE = re.compile(r"nak_[a-z]{2,6}_[0-9a-f]{48}")
+
+NO_KEY_MODE_MESSAGE = (
+    "KNOWLEDGE_API_KEY not set — anonymous bootstrap mode: the first knowledge "
+    "snapshot downloads without registration, but automatic updates stay OFF. "
+    "Register a free account (Dashboard → self-host on the website) and paste "
+    "the key into .env as KNOWLEDGE_API_KEY to get automatic weekly updates."
+)
 
 
 class ConfigError(ValueError):
@@ -19,7 +36,7 @@ class ConfigError(ValueError):
 class Config:
     platform: str
     knowledge_api_url: str
-    knowledge_api_key: str
+    knowledge_api_key: str  # empty → anonymous bootstrap mode
     qdrant_url: str
     ollama_url: str
     embedding_model: str
@@ -33,6 +50,20 @@ class Config:
     health_port: int
     recover_mode: str
     http_timeout: int
+    # Base URL of the local knowledge gateway. The agent fetches the OWUI
+    # retrieval filter from it (the exact filter that gateway was built
+    # against) and configures the filter's valves with the same URL.
+    knowledge_gateway_url: str
+
+    @property
+    def bootstrap_mode(self) -> bool:
+        """True without an API key: one pull per run, then idle."""
+        return not self.knowledge_api_key
+
+    @property
+    def no_key_hint(self) -> str:
+        """The registration hint shown when running anonymously."""
+        return NO_KEY_MODE_MESSAGE
 
 
 def _require(env: dict, name: str) -> str:
@@ -40,6 +71,27 @@ def _require(env: dict, name: str) -> str:
     if not value:
         raise ConfigError(f"missing required environment variable {name}")
     return value
+
+
+def _education_api_key(env: dict) -> str:
+    """KNOWLEDGE_API_KEY; empty when absent or still the placeholder."""
+    key = (env.get("KNOWLEDGE_API_KEY") or "").strip()
+    if not key:
+        logger.warning(NO_KEY_MODE_MESSAGE)
+        return ""
+    if _API_KEY_RE.fullmatch(key):
+        return key
+    if "paste" in key:
+        logger.warning(
+            "KNOWLEDGE_API_KEY is still the .env.example placeholder — treating "
+            "it as unset (anonymous bootstrap mode)."
+        )
+        return ""
+    logger.warning(
+        "KNOWLEDGE_API_KEY does not look like a nak_<platform>_<48hex> key — "
+        "using it as-is rather than bootstrapping anonymously."
+    )
+    return key
 
 
 def load_config(env: dict | None = None) -> Config:
@@ -83,10 +135,12 @@ def load_config(env: dict | None = None) -> Config:
 
     verify_key = (env.get("MANIFEST_VERIFY_KEY") or "").strip() or None
 
+    gateway_url = (env.get("KNOWLEDGE_GATEWAY_URL") or "http://knowledge-gateway:8001").rstrip("/")
+
     return Config(
         platform=platform,
         knowledge_api_url=_require(env, "KNOWLEDGE_API_URL").rstrip("/"),
-        knowledge_api_key=_require(env, "KNOWLEDGE_API_KEY"),
+        knowledge_api_key=_education_api_key(env),
         qdrant_url=(env.get("QDRANT_URL") or "http://qdrant:6333").rstrip("/"),
         ollama_url=(env.get("OLLAMA_URL") or "http://ollama:11434").rstrip("/"),
         embedding_model=(env.get("KNOWLEDGE_EMBEDDING_MODEL") or "nomic-embed-text").strip(),
@@ -100,4 +154,5 @@ def load_config(env: dict | None = None) -> Config:
         health_port=health_port,
         recover_mode=recover_mode,
         http_timeout=timeout,
+        knowledge_gateway_url=gateway_url,
     )

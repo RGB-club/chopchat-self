@@ -1,6 +1,6 @@
 import pytest
 
-from kb_sync.manifest import ManifestError, parse_manifest
+from kb_sync.manifest import ManifestError, fetch_manifest, parse_manifest
 
 from conftest import make_manifest_raw
 
@@ -48,3 +48,58 @@ def test_non_integer_size_raises():
     raw = make_manifest_raw(file_size="big")
     with pytest.raises(ManifestError, match="file_size"):
         parse_manifest(raw)
+
+
+def test_parses_optional_stack_requirements():
+    raw = make_manifest_raw(
+        min_stack_version="0.3.0",
+        min_gateway_version="0.1.2",
+        stack_release={"latest": "0.4.0", "url": "https://releases.example"},
+    )
+    m = parse_manifest(raw)
+    assert m.min_stack_version == "0.3.0"
+    assert m.min_gateway_version == "0.1.2"
+    assert m.stack_release["latest"] == "0.4.0"
+    assert m.release_url == "https://releases.example"
+
+
+def test_stack_requirements_default_to_none():
+    m = parse_manifest(make_manifest_raw())
+    assert m.min_stack_version is None
+    assert m.min_gateway_version is None
+    assert m.stack_release is None
+
+
+class _FakeResponse:
+    def __init__(self, payload):
+        self._payload = payload
+        self.status_code = 200
+
+    def json(self):
+        return self._payload
+
+
+class _FakeSession:
+    def __init__(self, payload=None):
+        self.payload = payload or make_manifest_raw()
+        self.headers_seen = None
+
+    def get(self, url, headers=None, timeout=None):
+        self.headers_seen = headers
+        self.url_seen = url
+        return _FakeResponse(self.payload)
+
+
+def test_fetch_manifest_without_key_sends_no_auth_header():
+    # Anonymous bootstrap: no Authorization header at all.
+    session = _FakeSession()
+    raw = fetch_manifest("https://api.example/", None, session=session)
+    assert session.headers_seen == {}
+    assert "manifest" in session.url_seen
+    assert raw["download_url"]
+
+
+def test_fetch_manifest_with_key_sends_bearer_header():
+    session = _FakeSession()
+    fetch_manifest("https://api.example/", "nak_td_" + "a" * 48, session=session)
+    assert session.headers_seen == {"Authorization": "Bearer nak_td_" + "a" * 48}

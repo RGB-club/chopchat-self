@@ -45,9 +45,9 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/kb-sync-chopchat
           tags: |
-            type=raw,value=v0.1,enable=${{ github.event_name == 'release' || github.ref == 'refs/heads/main' }}
+            type=raw,value=v0.3,enable=${{ github.event_name == 'release' || github.ref == 'refs/heads/main' }}
             type=raw,value=latest,enable=${{ github.event_name == 'release' }}
-            type=sha,prefix=v0.1-
+            type=sha,prefix=v0.3-
 
       - name: Build and push
         uses: docker/build-push-action@v6
