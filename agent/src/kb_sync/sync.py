@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import logging
+import os
+import socket
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlparse
 
 import requests
 
@@ -78,6 +82,11 @@ class KnowledgeSynchronizer:
         if manifest.platform != self.cfg.platform:
             raise ManifestError(
                 f"manifest platform {manifest.platform!r} != configured {self.cfg.platform!r}"
+            )
+        applied = self.state.applied_version
+        if applied and manifest.version < applied:
+            raise ManifestError(
+                f"manifest rollback refused: {manifest.version!r} < applied {applied!r}"
             )
         if manifest.embedding_model != self.cfg.embedding_model:
             raise SyncError(
@@ -213,6 +222,7 @@ class KnowledgeSynchronizer:
             self.qdrant.delete_collection(physical)
 
         if self.cfg.recover_mode == "server":
+            self._validate_download_url(manifest.download_url)
             self.qdrant.recover_from_url(physical, manifest.download_url)
         else:
             path = self._download_verified(manifest)
@@ -223,26 +233,75 @@ class KnowledgeSynchronizer:
         self.qdrant.wait_collection_green(physical, timeout_s=GREEN_WAIT_SECONDS)
         return physical
 
+    def _validate_download_url(self, url: str) -> None:
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or not parsed.hostname:
+            raise SyncError("snapshot URL must be https with a host")
+        host = parsed.hostname.lower()
+
+        allowed = [
+            h.strip().lower()
+            for h in (os.environ.get("KNOWLEDGE_DOWNLOAD_HOSTS") or "").split(",")
+            if h.strip()
+        ]
+        if allowed and host not in allowed:
+            raise SyncError(f"snapshot host {host!r} is not in KNOWLEDGE_DOWNLOAD_HOSTS")
+
+        if not allowed:
+            # No allowlist configured: refuse literal/private targets so the
+            # signed URL cannot be aimed at the Docker network or cloud metadata.
+            try:
+                infos = socket.getaddrinfo(host, parsed.port or 443, proto=socket.IPPROTO_TCP)
+            except OSError as exc:
+                raise SyncError(f"cannot resolve snapshot host {host!r}: {exc}") from exc
+            for info in infos:
+                ip = ipaddress.ip_address(info[4][0])
+                if (ip.is_private or ip.is_loopback or ip.is_link_local
+                        or ip.is_multicast or ip.is_reserved):
+                    raise SyncError(
+                        f"snapshot host {host!r} resolves to a private address; "
+                        "set KNOWLEDGE_DOWNLOAD_HOSTS if this is intentional"
+                    )
+
     def _download_verified(self, manifest: Manifest) -> str:
+        self._validate_download_url(manifest.download_url)
         logger.info("sync: downloading snapshot (%s bytes)…", manifest.file_size)
         tmp = tempfile.NamedTemporaryFile(prefix="kb_snapshot_", suffix=".snapshot", delete=False)
         hasher = hashlib.sha256()
         downloaded = 0
+        max_bytes = max(int(manifest.file_size), 0) + 1
         try:
-            with requests.get(manifest.download_url, stream=True,
-                              timeout=self.cfg.http_timeout) as response:
+            with requests.get(
+                manifest.download_url,
+                stream=True,
+                timeout=self.cfg.http_timeout,
+                allow_redirects=False,
+            ) as response:
+                if 300 <= response.status_code < 400:
+                    raise SyncError("snapshot URL redirected — refusing cross-host download")
                 response.raise_for_status()
+                declared = response.headers.get("Content-Length")
+                if declared and int(declared) > max_bytes:
+                    raise SyncError("snapshot Content-Length exceeds the signed size")
                 for chunk in response.iter_content(chunk_size=1024 * 1024):
-                    hasher.update(chunk)
+                    if not chunk:
+                        continue
                     downloaded += len(chunk)
+                    if downloaded > max_bytes:
+                        raise SyncError("snapshot exceeds the signed file_size — aborting")
+                    hasher.update(chunk)
                     tmp.write(chunk)
             tmp.close()
-        except requests.RequestException as exc:
+        except (requests.RequestException, ValueError) as exc:
             tmp.close()
             Path(tmp.name).unlink(missing_ok=True)
             raise SyncError(f"snapshot download failed: {exc}") from exc
+        except SyncError:
+            tmp.close()
+            Path(tmp.name).unlink(missing_ok=True)
+            raise
 
-        if manifest.file_sha256 and hasher.hexdigest() != manifest.file_sha256:
+        if not manifest.file_sha256 or hasher.hexdigest() != manifest.file_sha256:
             Path(tmp.name).unlink(missing_ok=True)
             raise SyncError("snapshot sha256 mismatch — refusing to install")
         logger.info("sync: snapshot verified (%d bytes)", downloaded)
@@ -351,20 +410,14 @@ class GatewayFilterProvider:
 
 def parse_and_verify(raw: dict, verify_key: str | None) -> Manifest:
     manifest = parse_manifest(raw)
-    if manifest.signature is None:
-        if verify_key:
-            raise ManifestError("manifest is unsigned but MANIFEST_VERIFY_KEY is set — refusing")
-        logger.warning(
-            "sync: manifest is UNSIGNED and MANIFEST_VERIFY_KEY is not set — "
-            "accepting without integrity check. Set MANIFEST_VERIFY_KEY in .env."
-        )
-        return manifest
     if not verify_key:
-        logger.warning(
-            "sync: manifest is signed but MANIFEST_VERIFY_KEY is not set — "
-            "signature NOT verified. Set MANIFEST_VERIFY_KEY in .env."
+        raise ManifestError(
+            "MANIFEST_VERIFY_KEY is not configured — refusing unsigned knowledge"
         )
-        return manifest
+    if manifest.signature is None:
+        raise ManifestError(
+            "manifest is unsigned — refusing to install an unverified snapshot"
+        )
     if not verify_manifest_signature(raw["payload"], manifest.signature, verify_key):
         raise ManifestError("manifest signature verification FAILED — keeping current snapshot")
     logger.info("sync: manifest signature verified")

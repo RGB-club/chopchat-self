@@ -26,7 +26,7 @@ services:
     container_name: chopchat-open-webui
     restart: unless-stopped
     ports:
-      - "${WEBUI_PORT:-3100}:8080"
+      - "${WEBUI_BIND:-127.0.0.1}:${WEBUI_PORT:-3100}:8080"
     environment:
       WEBUI_NAME:                "${WEBUI_NAME:-ChopChat}"
       ENABLE_SIGNUP:             "false"
@@ -187,6 +187,7 @@ services:
     restart: unless-stopped
     environment:
       WIZARD_NAME:                 "${WIZARD_NAME:-chopchat-wizard}"
+      WIZARD_PLATFORM:             "${WIZARD_PLATFORM:-td}"
       QDRANT_URL:                  "http://qdrant:6333"
       EMBEDDING_BASE_URL:          "http://ollama:11434"
       EMBEDDING_MODEL:             "${KNOWLEDGE_EMBEDDING_MODEL:-nomic-embed-text}"

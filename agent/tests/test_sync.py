@@ -6,6 +6,7 @@ from kb_sync.sync import KnowledgeSynchronizer, SyncError
 from kb_sync.state import StateStore
 
 from conftest import (
+    TEST_VERIFY_KEY,
     FakeOllama,
     FakeOpenWebUI,
     FakeQdrant,
@@ -18,7 +19,9 @@ from conftest import (
 
 def make_sync(tmp_path, config=None, qdrant=None, ollama=None, openwebui=None,
               raw=None, verify_key=None, monkeypatch=None):
-    cfg = config or make_config(tmp_path, manifest_verify_key=verify_key)
+    cfg = config or make_config(
+        tmp_path, manifest_verify_key=verify_key or TEST_VERIFY_KEY
+    )
     state = StateStore(cfg.state_dir)
     sync = KnowledgeSynchronizer(
         config=cfg,
@@ -32,6 +35,26 @@ def make_sync(tmp_path, config=None, qdrant=None, ollama=None, openwebui=None,
             "kb_sync.sync.fetch_manifest", lambda **kwargs: raw, raising=True,
         )
     return cfg, state, sync
+
+
+def test_unsigned_manifest_is_refused(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    del raw["signature"]
+    cfg, state, sync = make_sync(tmp_path, raw=raw, monkeypatch=monkeypatch)
+    from kb_sync.manifest import ManifestError
+
+    with pytest.raises(ManifestError, match="unsigned"):
+        sync.run_cycle()
+
+
+def test_manifest_rollback_is_refused(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    cfg, state, sync = make_sync(tmp_path, raw=raw, monkeypatch=monkeypatch)
+    state.save(applied_version="2026-09-07T00:00:00Z")
+    from kb_sync.manifest import ManifestError
+
+    with pytest.raises(ManifestError, match="rollback"):
+        sync.run_cycle()
 
 
 def test_fresh_install_applies_snapshot(tmp_path, monkeypatch):
@@ -290,6 +313,7 @@ def test_agent_mode_uploads_verified_download(tmp_path, monkeypatch):
     )
     monkeypatch.setattr("kb_sync.sync.fetch_manifest", lambda **kwargs: raw, raising=True)
     monkeypatch.setattr("kb_sync.sync.requests.get", _fake_stream_get(artifact), raising=True)
+    monkeypatch.setenv("KNOWLEDGE_DOWNLOAD_HOSTS", "bucket.example")
 
     result = sync.run_cycle()
 
@@ -299,6 +323,9 @@ def test_agent_mode_uploads_verified_download(tmp_path, monkeypatch):
 
 def _fake_stream_get(artifact: bytes):
     class Response:
+        status_code = 200
+        headers = {"Content-Length": str(len(artifact))}
+
         def raise_for_status(self):
             pass
 
@@ -311,7 +338,7 @@ def _fake_stream_get(artifact: bytes):
         def __exit__(self, *exc):
             return False
 
-    def get(url, stream=True, timeout=None):
+    def get(url, stream=True, timeout=None, allow_redirects=True):
         return Response()
 
     return get

@@ -2,7 +2,7 @@ import pytest
 
 from kb_sync.config import ConfigError, load_config
 
-from conftest import make_config
+from conftest import TEST_VERIFY_KEY, make_config
 
 
 def base_env(**overrides):
@@ -10,6 +10,7 @@ def base_env(**overrides):
         "PLATFORM": "td",
         "KNOWLEDGE_API_URL": "https://knowledge.example/",
         "KNOWLEDGE_API_KEY": "nak_td_x",
+        "MANIFEST_VERIFY_KEY": TEST_VERIFY_KEY,
     }
     env.update(overrides)
     return env
@@ -20,7 +21,7 @@ def test_loads_minimal_config_with_defaults(tmp_path):
     assert cfg.platform == "td"
     assert cfg.knowledge_api_url == "https://knowledge.example"  # trailing slash stripped
     assert cfg.qdrant_url == "http://qdrant:6333"
-    assert cfg.recover_mode == "server"
+    assert cfg.recover_mode == "agent"
     assert cfg.sync_interval_seconds == 604800
 
 

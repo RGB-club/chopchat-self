@@ -103,7 +103,7 @@ def load_config(env: dict | None = None) -> Config:
             f"PLATFORM must be one of {SUPPORTED_PLATFORMS}, got {platform!r}"
         )
 
-    recover_mode = (env.get("RECOVER_MODE") or "server").strip().lower()
+    recover_mode = (env.get("RECOVER_MODE") or "agent").strip().lower()
     if recover_mode not in RECOVER_MODES:
         raise ConfigError(
             f"RECOVER_MODE must be one of {RECOVER_MODES}, got {recover_mode!r}"
@@ -134,6 +134,11 @@ def load_config(env: dict | None = None) -> Config:
         raise ConfigError("HTTP_TIMEOUT_SECONDS must be an integer") from exc
 
     verify_key = (env.get("MANIFEST_VERIFY_KEY") or "").strip() or None
+    if not verify_key:
+        raise ConfigError(
+            "MANIFEST_VERIFY_KEY is required — copy the platform's Ed25519 "
+            "manifest public key into .env (hex). Unsigned snapshots are refused."
+        )
 
     gateway_url = (env.get("KNOWLEDGE_GATEWAY_URL") or "http://knowledge-gateway:8001").rstrip("/")
 

@@ -71,5 +71,5 @@ you issue a new key.
   use the same account system and the same key; queries are metered per account.
 - Self-hosted Wizard queries hit your **local** Qdrant (the snapshots you
   already pulled) — no hosted access at query time, nothing metered. Your
-  `nak_td_…` key is not valid there: the local gateway is open while it has no
-  API keys of its own.
+  `nak_td_…` key is not valid there: run the wizard with `--local` and leave
+  the key empty; the local gateway is open while it has no API keys of its own.

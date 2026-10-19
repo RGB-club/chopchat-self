@@ -5,8 +5,13 @@ from __future__ import annotations
 import base64
 import pytest
 
+from nacl.signing import SigningKey
+
 from kb_sync.config import Config
 from kb_sync.qdrant import QdrantError
+
+_TEST_SIGNING = SigningKey.generate()
+TEST_VERIFY_KEY = _TEST_SIGNING.verify_key.encode().hex()
 
 
 def make_config(tmp_path, **overrides) -> Config:
@@ -20,7 +25,7 @@ def make_config(tmp_path, **overrides) -> Config:
         openwebui_url=None,
         openwebui_admin_email=None,
         openwebui_admin_password=None,
-        manifest_verify_key=None,
+        manifest_verify_key=TEST_VERIFY_KEY,
         sync_interval_seconds=604800,
         sync_jitter_seconds=0,
         state_dir=tmp_path,
@@ -142,13 +147,15 @@ def make_manifest_payload(**overrides) -> dict:
 
 
 def make_manifest_raw(payload=None, signature=None, **payload_overrides) -> dict:
+    payload = payload or make_manifest_payload(**payload_overrides)
+    if signature is None:
+        signature = sign_payload(payload, _TEST_SIGNING.encode().hex())
     raw = {
-        "payload": payload or make_manifest_payload(**payload_overrides),
+        "payload": payload,
         "download_url": "https://bucket.example/presigned-get",
         "download_expires_at": "2026-09-06T04:35:00Z",
+        "signature": signature,
     }
-    if signature is not None:
-        raw["signature"] = signature
     return raw
 
 
@@ -158,6 +165,12 @@ def sign_payload(payload: dict, signing_key_hex: str) -> str:
 
     key = SigningKey(bytes.fromhex(signing_key_hex))
     return base64.b64encode(key.sign(canonical_payload_bytes(payload)).signature).decode()
+
+
+@pytest.fixture(autouse=True)
+def _allow_test_download_host(monkeypatch):
+    monkeypatch.setenv("KNOWLEDGE_DOWNLOAD_HOSTS", "bucket.example")
+    yield
 
 
 @pytest.fixture()

@@ -136,8 +136,8 @@ editor assistant.
   [justrtfm-ai/chopchat-wizard](https://github.com/justrtfm-ai/chopchat-wizard)
   (`uvx chopchat-wizard` with your `nak_td_…` key in `CHOPCHAT_API_KEY`) —
   same key, same account. For a local stack set
-  `CHOPCHAT_GATEWAY_URL=http://127.0.0.1:8001` and no key: the gateway is open
-  while it has no API keys.
+  `CHOPCHAT_GATEWAY_URL=http://127.0.0.1:8001` and pass `--local` with no key:
+  the gateway is open while it has no API keys.
 - **Self-hosted** — the gateway is part of the default stack, so
   `http://127.0.0.1:8001/mcp` is already there. It serves the snapshots your
   `kb-sync` agent pulled: no hosted access at query time, and nothing metered
