@@ -63,7 +63,7 @@ Contributors chip is the only credit self-host produces.
    through the local gateway (hybrid search + rerank + the requery decision),
    and the "Contributors (N)" chip appears next to OWUI's own sources.
 5. **(Optional) Automatic weekly updates** — register a free account at
-   [chopchat.ai](https://chopchat.ai), open *Dashboard → self-host*, create a
+   [chopchat.io](https://chopchat.io), open *Dashboard → self-host*, create a
    key (`nak_td_…`, see [docs/api-key.md](docs/api-key.md)) and paste it into
    `.env` as `KNOWLEDGE_API_KEY`, then `docker compose up -d` again. Without
    a key the agent checks for updates only when you restart it.
@@ -84,8 +84,8 @@ set.
 
 Not running this stack at all? Pair any local model with the hosted knowledge
 base instead: from your IDE via the **ChopChat Wizard** MCP
-(`https://knowledge.chopchat.ai/mcp` + your `nak_td_…` key — see below), or in
-the hosted chat at [chopchat.ai](https://chopchat.ai). Local weights + hosted
+(`https://knowledge.chopchat.io/mcp` + your `nak_td_…` key — see below), or in
+the hosted chat at [chopchat.io](https://chopchat.io). Local weights + hosted
 knowledge is a supported mode on every route.
 
 ## Documentation
@@ -129,7 +129,7 @@ Deliberately **no patch-editing tooling**: it composes with any other MCP
 editor assistant.
 
 - **Hosted (default)** — point your MCP client at
-  `https://knowledge.chopchat.ai/mcp` (Streamable HTTP) and authenticate with
+  `https://knowledge.chopchat.io/mcp` (Streamable HTTP) and authenticate with
   your `nak_td_…` API key (free account required; metered — see
   [docs/api-key.md](docs/api-key.md)).
 - **Installable stdio client** — for clients without remote-MCP support:

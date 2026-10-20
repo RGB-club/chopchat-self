@@ -6,7 +6,7 @@ Self-hosting the chat is free, and the first knowledge snapshot downloads
 - **Automatic weekly updates** — the kb-sync agent checks by itself (in
   anonymous mode it pulls once per container start, so a restart is the manual
   "check for updates").
-- The **hosted Wizard** (`https://knowledge.chopchat.ai/mcp` and the stdio
+- The **hosted Wizard** (`https://knowledge.chopchat.io/mcp` and the stdio
   tool) — that always needs a key, it is metered per account.
 - The key lets us rate-limit pulls, revoke abusive users, and keep the
   forum-content redistribution inside our terms of use.
@@ -25,7 +25,7 @@ the default stack and is open while it has no API keys.
 
 ## Creating a key
 
-1. Register / log in at https://chopchat.ai
+1. Register / log in at https://chopchat.io
 2. Dashboard → **self-host** → *create key*.
 3. The full key (`nak_td_…`) is shown **once** — copy it into
    `.env` as `KNOWLEDGE_API_KEY`, then `docker compose up -d` again.
@@ -66,7 +66,7 @@ you issue a new key.
 ## What the key IS for
 
 - Snapshot pulls (`kb-sync`) and the **Wizard** — the knowledge-only MCP for
-  IDE agents. The hosted Wizard (`https://knowledge.chopchat.ai/mcp`) and the
+  IDE agents. The hosted Wizard (`https://knowledge.chopchat.io/mcp`) and the
   [chopchat-wizard](https://github.com/justrtfm-ai/chopchat-wizard) stdio tool
   use the same account system and the same key; queries are metered per account.
 - Self-hosted Wizard queries hit your **local** Qdrant (the snapshots you
