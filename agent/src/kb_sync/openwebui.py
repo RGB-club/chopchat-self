@@ -130,7 +130,7 @@ class OpenWebUIAdmin:
         """
         try:
             self._request("POST", f"/api/v1/functions/id/{func_id}/valves/update",
-                          json={"valves": valves})
+                          json=valves)  # OWUI takes the valves dict itself
             logger.info("owui: valves set for %s: %s", func_id,
                         ", ".join(sorted(valves)))
         except OpenWebUIError as exc:
