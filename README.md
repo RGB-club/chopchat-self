@@ -46,14 +46,19 @@ Contributors chip is the only credit self-host produces.
 1. **Set up the stack**
    ```bash
    cp .env.example .env
-   # edit .env: set WEBUI_SECRET_KEY (python -c "import secrets; print(secrets.token_hex(32))")
+   # edit .env — two values, nothing else:
+   #   WEBUI_ADMIN_PASSWORD  your OWUI admin password (WEBUI_ADMIN_EMAIL is the login)
+   #   WEBUI_SECRET_KEY      python -c "import secrets; print(secrets.token_hex(32))"
    docker compose up -d
    ```
    No account needed for the first pull — the stack bootstraps the knowledge
    base anonymously. The knowledge gateway and rerank service start with the
    stack: retrieval already runs through them, exactly like the hosted chat.
-2. **Create the OWUI admin account** — open http://localhost:3100 and create
-   the admin account. Signups are disabled after that.
+2. **Sign in** — open http://localhost:3100 with `WEBUI_ADMIN_EMAIL` /
+   `WEBUI_ADMIN_PASSWORD`. Open WebUI creates that admin on first start, and
+   kb-sync uses the same login to install the retrieval filter (and the
+   platform skills) — that is why the password lives in `.env`. Signups stay
+   disabled.
 3. **Wait for the first sync** — `docker compose logs -f kb-sync`. The first
    cycle downloads the full knowledge snapshot and may take a while depending
    on its size. The `kb-sync` health endpoint stays at `/healthz` inside the
