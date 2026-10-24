@@ -20,6 +20,17 @@ logger = logging.getLogger(__name__)
 # placeholder ("…paste-your-key-here") is treated as unset.
 _API_KEY_RE = re.compile(r"nak_[a-z]{2,6}_[0-9a-f]{48}")
 
+# Ed25519 public keys the platform signs knowledge manifests with. Public by
+# design (they only verify), so every stack checks signatures with zero setup:
+# the first, anonymous pull works out of the box and nobody copies a key into
+# .env. MANIFEST_VERIFY_KEY overrides; it takes a comma-separated list so a
+# signing-key rotation can ship old + new key side by side.
+BUILTIN_MANIFEST_VERIFY_KEYS = {
+    "td": "19fc3c8d345609db660038636000c3c485ccf088905fb778026968ea472fcf94",
+    "vvvv": "cfa6a52ff3343c3bc8cf405ce9a9215062efe7ffa494456c9c54551fe3cff0db",
+}
+_HEX_KEY_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+
 NO_KEY_MODE_MESSAGE = (
     "KNOWLEDGE_API_KEY not set — anonymous bootstrap mode: the first knowledge "
     "snapshot downloads without registration, but automatic updates stay OFF. "
@@ -133,12 +144,15 @@ def load_config(env: dict | None = None) -> Config:
     except ValueError as exc:
         raise ConfigError("HTTP_TIMEOUT_SECONDS must be an integer") from exc
 
-    verify_key = (env.get("MANIFEST_VERIFY_KEY") or "").strip() or None
+    verify_key = (env.get("MANIFEST_VERIFY_KEY") or "").strip() or BUILTIN_MANIFEST_VERIFY_KEYS.get(platform)
     if not verify_key:
-        raise ConfigError(
-            "MANIFEST_VERIFY_KEY is required — copy the platform's Ed25519 "
-            "manifest public key into .env (hex). Unsigned snapshots are refused."
-        )
+        raise ConfigError(f"no built-in manifest key for platform {platform!r} — set MANIFEST_VERIFY_KEY")
+    for key in verify_key.split(","):
+        if not _HEX_KEY_RE.match(key.strip()):
+            raise ConfigError(
+                "MANIFEST_VERIFY_KEY must be one or more 64-character hex Ed25519 "
+                "public keys, comma-separated (leave it empty to use the built-in key)"
+            )
 
     gateway_url = (env.get("KNOWLEDGE_GATEWAY_URL") or "http://knowledge-gateway:8001").rstrip("/")
 

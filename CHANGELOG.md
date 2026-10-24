@@ -45,6 +45,13 @@ against it for new options.
     during a turn, it is added to the context right away, and a different
     build or new errors trigger one extra, version-aware lookup
     (`SESSION_REQUERY`, on by default).
+- **Manifest signing key built in.** kb-sync ships the platform's public
+  Ed25519 key and verifies every snapshot with it — the anonymous first pull
+  and registered weekly updates need nothing in `.env` beyond (optionally)
+  `KNOWLEDGE_API_KEY`. `MANIFEST_VERIFY_KEY` stays as an override and accepts
+  several comma-separated keys for a signing-key rotation.
+  (Since the 2026-10-19 security update kb-sync required the key in `.env`
+  and refused to start without it, which broke the zero-setup first pull.)
 - **Tool Search on by default** (`ENABLE_TOOL_SEARCH`, Open WebUI ≥ 0.12):
   Open WebUI's large built-in tool definitions are loaded on demand instead of
   with every request — about 2,400 tokens less per model call. Knowledge tools

@@ -1,12 +1,10 @@
 """Ed25519 manifest signature verification.
 
 The publisher signs the canonical JSON of the manifest payload with its
-private key; the agent verifies with the matching public key (hex), either
-bundled via MANIFEST_VERIFY_KEY or documented per platform.
-
-While MANIFEST_VERIFY_KEY is unset, the synchroniser runs in warn-only mode:
-signatures are not verified and a warning is logged. Set the key in .env to
-enforce integrity.
+private key; the agent verifies with the matching public key (hex). The
+platform keys are built into the agent (config.BUILTIN_MANIFEST_VERIFY_KEYS);
+MANIFEST_VERIFY_KEY overrides them with one or more comma-separated keys.
+Unsigned or badly signed manifests are always refused.
 """
 
 from __future__ import annotations
@@ -37,3 +35,12 @@ def verify_manifest_signature(payload: dict, signature_b64: str, public_key_hex:
         return True
     except (BadSignatureError, ValueError, TypeError, binascii.Error):
         return False
+
+
+def verify_with_any_key(payload: dict, signature_b64: str, public_keys_csv: str) -> bool:
+    """True if any of the comma-separated public keys verifies the signature
+    (old + new key during a signing-key rotation)."""
+    return any(
+        verify_manifest_signature(payload, signature_b64, key.strip())
+        for key in public_keys_csv.split(",") if key.strip()
+    )

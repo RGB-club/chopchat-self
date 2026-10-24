@@ -153,8 +153,8 @@ On start and then once per interval (default: weekly — registered mode only):
 
 1. Fetches the **signed manifest** (version, sha256, embedding model) from the
    knowledge API — anonymously in bootstrap mode, with your key in registered
-   mode. Signature verified with Ed25519 when `MANIFEST_VERIFY_KEY` is set in
-   `.env`.
+   mode. The Ed25519 signature is always verified, with the platform key
+   built into kb-sync — nothing to configure.
 2. If there is a new version: restores the snapshot into a *new* physical
    Qdrant collection, then atomically re-points the alias
    (e.g. `td_knowledge` → `td_knowledge_v2026-09-06…`). Your chat keeps

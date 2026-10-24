@@ -63,3 +63,31 @@ def test_tiny_interval_raises():
 def test_default_embedding_model(tmp_path):
     cfg = make_config(tmp_path)
     assert cfg.embedding_model == "nomic-embed-text"
+
+
+# ── Manifest key: built in, so self-hosting needs no setup ──────────────────
+
+from kb_sync.config import BUILTIN_MANIFEST_VERIFY_KEYS  # noqa: E402
+
+
+@pytest.mark.parametrize("platform", ["td", "vvvv"])
+def test_builtin_manifest_key_when_env_is_empty(platform):
+    """The documented zero-config path: no registration, no key in .env —
+    the agent still verifies signatures with the platform's built-in key."""
+    for empty in ({"MANIFEST_VERIFY_KEY": ""}, {}):
+        env = base_env(PLATFORM=platform, KNOWLEDGE_API_KEY="", **empty)
+        if not empty:
+            env.pop("MANIFEST_VERIFY_KEY")
+        cfg = load_config(env)
+        assert cfg.manifest_verify_key == BUILTIN_MANIFEST_VERIFY_KEYS[platform]
+        assert cfg.bootstrap_mode is True
+
+
+def test_manifest_key_override_and_rotation_list():
+    pair = f"{'a' * 64}, {'b' * 64}"
+    assert load_config(base_env(MANIFEST_VERIFY_KEY=pair)).manifest_verify_key == pair
+
+
+def test_malformed_manifest_key_is_refused():
+    with pytest.raises(ConfigError, match="64-character hex"):
+        load_config(base_env(MANIFEST_VERIFY_KEY="paste-key-here"))

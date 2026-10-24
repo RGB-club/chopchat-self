@@ -20,7 +20,7 @@ from .manifest import Manifest, ManifestError, fetch_manifest, parse_manifest
 from .ollama import OllamaError, OllamaAdmin
 from .openwebui import OpenWebUIAdmin, OpenWebUIError
 from .qdrant import QdrantAdmin, QdrantError
-from .signing import verify_manifest_signature
+from .signing import verify_with_any_key
 from .stackgate import check_stack_compat, stack_update_hint
 from .state import StateStore
 
@@ -447,7 +447,7 @@ def parse_and_verify(raw: dict, verify_key: str | None) -> Manifest:
         raise ManifestError(
             "manifest is unsigned — refusing to install an unverified snapshot"
         )
-    if not verify_manifest_signature(raw["payload"], manifest.signature, verify_key):
+    if not verify_with_any_key(raw["payload"], manifest.signature, verify_key):
         raise ManifestError("manifest signature verification FAILED — keeping current snapshot")
     logger.info("sync: manifest signature verified")
     return manifest

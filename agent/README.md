@@ -56,7 +56,7 @@ docker build -t ghcr.io/justrtfm-ai/kb-sync-chopchat:v0.3 .
 | `KNOWLEDGE_GATEWAY_URL` | no | `http://knowledge-gateway:8001` | the knowledge gateway that serves `/v1/filters` (and the OWUI filter's valve target) |
 | `OPENWEBUI_URL` | no | — | enables OWUI function auto-install |
 | `OPENWEBUI_ADMIN_EMAIL` / `_PASSWORD` | no | — | OWUI admin credentials (local only) |
-| `MANIFEST_VERIFY_KEY` | no | — | Ed25519 public key (hex); unset = warn-only |
+| `MANIFEST_VERIFY_KEY` | no | built-in platform key | Ed25519 public key(s), hex, comma-separated; overrides the built-in key. Signatures are always verified |
 | `SYNC_INTERVAL_SECONDS` | no | `604800` | seconds between cycles (weekly by design) |
 | `SYNC_JITTER_SECONDS` | no | `600` | random jitter added to interval |
 | `RECOVER_MODE` | no | `server` | `server` = Qdrant fetches from URL; `agent` = download + upload |

@@ -39,3 +39,18 @@ def test_garbage_signature_fails(keypair):
     pub, _signing = keypair
     payload = make_manifest_payload()
     assert not verify_manifest_signature(payload, "not-base64!!!", pub)
+
+
+def test_any_key_of_a_rotation_list_verifies():
+    from nacl.signing import SigningKey
+
+    from kb_sync.signing import verify_with_any_key
+
+    old, new = SigningKey.generate(), SigningKey.generate()
+    payload = {"version": "2026-10-24T00:00:00Z"}
+    import base64
+
+    sig = base64.b64encode(new.sign(canonical_payload_bytes(payload)).signature).decode()
+    keys = f"{old.verify_key.encode().hex()},{new.verify_key.encode().hex()}"
+    assert verify_with_any_key(payload, sig, keys)
+    assert not verify_with_any_key(payload, sig, old.verify_key.encode().hex())
