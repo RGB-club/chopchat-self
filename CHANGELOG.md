@@ -45,6 +45,11 @@ against it for new options.
     during a turn, it is added to the context right away, and a different
     build or new errors trigger one extra, version-aware lookup
     (`SESSION_REQUERY`, on by default).
+- **Tool Search on by default** (`ENABLE_TOOL_SEARCH`, Open WebUI ≥ 0.12):
+  Open WebUI's large built-in tool definitions are loaded on demand instead of
+  with every request — about 2,400 tokens less per model call. Knowledge tools
+  and `ask_user` stay loaded. Applies to fresh installs; on an existing stack
+  turn it on in Admin → Settings → Interface (a stored setting wins over env).
 - **`scripts/upgrade.sh`** copies the OWUI SQLite database to
   `./owui-webui-<timestamp>.db` before upgrading the default profile.
 

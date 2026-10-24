@@ -42,6 +42,14 @@ services:
       # (KNOWLEDGE_EMBEDDING_MODEL below). Do not change one without the other.
       RAG_EMBEDDING_MODEL:       "${KNOWLEDGE_EMBEDDING_MODEL:-nomic-embed-text}"
 
+      # ── Tool Search: large tool definitions (OWUI's built-in calendar,
+      # notes, automations …) are listed by name and loaded on demand, about
+      # 2,400 tokens less per model call — matters most for local models with
+      # small context windows. Knowledge tools and ask_user stay loaded; the
+      # browser-run bridge tools are never deferred.
+      ENABLE_TOOL_SEARCH:        "${ENABLE_TOOL_SEARCH:-true}"
+      TOOL_SEARCH_ALWAYS_LOADED: "${TOOL_SEARCH_ALWAYS_LOADED:-*knowledge*,ask_user}"
+
       THREAD_POOL_SIZE:          "2000"
       DATABASE_USER_ACTIVE_STATUS_UPDATE_INTERVAL: "300"
 
