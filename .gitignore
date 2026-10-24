@@ -14,3 +14,8 @@ dist/
 # scratch
 *.snapshot
 work/
+
+# upgrade.sh backups
+owui-webui-*.db
+pg-backup-*.sql
+qdrant-backup-*.tar.gz

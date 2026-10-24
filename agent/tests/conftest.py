@@ -125,6 +125,10 @@ class FakeOpenWebUI:
             self.set_valves(func_id, valves)
         return created
 
+    def sync_skills(self, platform, packages):
+        self.skills = {"platform": platform, "ids": [p["id"] for p in packages]}
+        return {"created": len(packages)}
+
     def set_valves(self, func_id, valves):
         self.valves[func_id] = dict(valves)
 

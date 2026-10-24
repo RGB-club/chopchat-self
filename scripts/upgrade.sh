@@ -4,7 +4,8 @@
 # What this does, in order:
 #   1. preflight: `docker compose config -q` validates .env BEFORE anything
 #      changes (missing required vars fail here, not half-applied)
-#   2. (studio profile) reminds you to back up Postgres/Qdrant first
+#   2. backs up the OWUI SQLite database (default profile), or reminds you
+#      to back up Postgres/Qdrant first (studio profile)
 #   3. git pull --ff-only the repo (compose pins + docs move in lockstep)
 #   4. docker compose pull (new image versions)
 #   5. docker compose up -d (only changed containers are recreated)
@@ -70,6 +71,20 @@ if [ -f .env.studio ]; then
       y|Y) ;;
       *) echo "aborted — no changes were made."; exit 1 ;;
     esac
+  fi
+else
+  # Default profile: OWUI keeps users, chats and uploads in SQLite inside the
+  # owui_data volume. Open WebUI releases can migrate that schema, and a
+  # migrated database does not open on an older release, so keep a copy that
+  # a rollback can restore (see docs/upgrades.md → Rolling back).
+  backup="owui-webui-$(date +%Y%m%d-%H%M%S).db"
+  if [ "$DRY_RUN" = "1" ]; then
+    echo "would copy the OWUI SQLite database to ./$backup"
+  elif docker compose cp open-webui:/app/backend/data/webui.db "./$backup" 2>/dev/null; then
+    say "OWUI database backed up to ./$backup"
+  else
+    warn "could not copy the OWUI database (first install, or the container is"
+    warn "gone) — continuing without a backup."
   fi
 fi
 

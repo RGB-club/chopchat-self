@@ -157,6 +157,25 @@ class KnowledgeSynchronizer:
             )
         except OpenWebUIError as exc:
             logger.warning("owui: function upsert failed (chat still works): %s", exc)
+        self.ensure_skills()
+
+    def ensure_skills(self) -> None:
+        """Install the platform skills the gateway bundles (best-effort).
+
+        Skills are extra context for the model, not something chat depends
+        on: any failure is logged and the next cycle retries."""
+        fetch = getattr(self._filter_provider, "skills", None)
+        if self.openwebui is None or fetch is None:
+            return
+        try:
+            packages = fetch(self.cfg.platform)
+        except Exception as exc:
+            logger.warning("owui: gateway could not serve skills (%s) — next cycle retries", exc)
+            return
+        if packages:
+            counts = self.openwebui.sync_skills(self.cfg.platform, packages)
+            logger.info("owui: skills %s", ", ".join(f"{k} {v}" for k, v in counts.items() if v)
+                        or "unchanged")
 
     def _filter_valves(self) -> dict:
         """Valves the filter needs to talk to THIS stack.
@@ -365,6 +384,16 @@ class GatewayFilterProvider:
         except Exception:
             return None
         return gw_version or None
+
+    def skills(self, platform: str) -> list[dict]:
+        """Skill packages from ``GET /v1/skills/{platform}``; [] when the
+        gateway image predates skills or bundles none for this platform."""
+        url = f"{self.cfg.knowledge_gateway_url}/v1/skills/{platform}"
+        response = requests.get(url, timeout=self.cfg.http_timeout)
+        if response.status_code == 404:
+            return []
+        response.raise_for_status()
+        return list((response.json() or {}).get("skills") or [])
 
     def _fetch(self, platform: str) -> tuple[str, str, str, str | None]:
         func_id = FUNCTION_ID_BY_PLATFORM.get(platform)

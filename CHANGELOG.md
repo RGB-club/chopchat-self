@@ -10,6 +10,58 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
+## [0.4.0] — unreleased
+
+### Changed
+
+- **Open WebUI `v0.11.3` → `v0.12.3`** (tested pin; expected range `v0.12.x`).
+  Brings two-factor sign-in, nested groups, shared chats with replies,
+  per-model controls (e.g. reasoning effort), skills with files and version
+  history for models, functions and prompts. Full upstream notes:
+  <https://github.com/open-webui/open-webui/releases>.
+- **kb-sync `0.3.1`** (same `v0.3` image tag):
+  - the retrieval filter is now switched **on** after install. Open WebUI
+    creates functions inactive and only runs active global filters, so a fresh
+    stack could run without community knowledge until an admin enabled it by
+    hand;
+  - filter updates send the function `id` Open WebUI requires; before, every
+    update after the first install was refused and the stack kept the old
+    filter (logged only as a warning);
+  - valves are merged over the stored ones instead of replacing them, so
+    values set in Admin → Functions survive each cycle;
+  - an unchanged filter is no longer rewritten, which keeps Open WebUI's new
+    function version history to real changes.
+- **Platform skills.** kb-sync installs the skills the gateway bundles
+  (`GET /v1/skills/<platform>`) as Open WebUI workspace skills, readable by
+  every user — with Open WebUI's Skills tool the model finds and loads them on
+  its own. vvvvibe ships the 14 vvvv gamma skills by Tebjan Halm
+  ([vvvv-skills](https://github.com/tebjan/vvvv-skills), CC-BY-SA-4.0).
+  Skills you switch off stay off; your own skills are never touched.
+- **Retrieval filter `1.7.0`** (served by the gateway):
+  - attached PDF and Office files reach the model as the text Open WebUI
+    extracted at upload, never as raw container bytes; a document without
+    extractable text gets a visible note;
+  - new `request` step: when a bridge tool result brings the session digest
+    during a turn, it is added to the context right away, and a different
+    build or new errors trigger one extra, version-aware lookup
+    (`SESSION_REQUERY`, on by default).
+- **`scripts/upgrade.sh`** copies the OWUI SQLite database to
+  `./owui-webui-<timestamp>.db` before upgrading the default profile.
+
+### Upgrade notes
+
+- **Open WebUI migrates its database** in `v0.12.0` and `v0.12.1`; a migrated
+  database does not open on `v0.11.x`. `upgrade.sh` backs up the default
+  SQLite database; on the studio profile take the Postgres dump it asks for.
+  Rolling back means restoring that backup together with the old pin.
+- **Studio profile with several OWUI replicas**: update all of them at once —
+  Open WebUI does not support rolling updates across this schema change.
+- Nothing to change in `.env` unless you pinned `OPENWEBUI_VERSION` yourself;
+  then set it to `v0.12.3`.
+- Optional, new in Open WebUI: `ENABLE_VALVE_ENCRYPTION=true` stores filter
+  valves (including the knowledge API key) encrypted with `WEBUI_SECRET_KEY` —
+  keep that key stable afterwards, a new key cannot decrypt the old valves.
+
 ## [0.3.0] — 2026-10-14
 
 ### Added

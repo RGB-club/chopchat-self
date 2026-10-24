@@ -15,14 +15,14 @@ non-breaking by construction.
 ## Compatibility matrix
 
 Every stack release declares what it was tested against. Current release
-(**v0.3.0**):
+(**v0.4.0**):
 
 | Component | Pinned in | Version | Notes |
 |---|---|---|---|
-| kb-sync (agent) | `.env` / `compose.yaml` | `v0.3.0` | enforces the manifest's stack floors |
+| kb-sync (agent) | `.env` / `compose.yaml` | `v0.3.1` | enforces the manifest's stack floors |
 | knowledge-gateway | `.env` / `compose.yaml` | `v0.1.x` | serves the OWUI filter + `X-Gateway-Version` |
 | rerank-service | `.env` / `compose.yaml` | `v0.1.x` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
-| open-webui | `.env` (`OPENWEBUI_VERSION`) | `v0.11.3` | **tested** tag; expected range `v0.11.x` |
+| open-webui | `.env` (`OPENWEBUI_VERSION`) | `v0.12.3` | **tested** tag; expected range `v0.12.x` |
 | qdrant | `.env` | `v1.19.0` | |
 | ollama | `.env` | `0.12.6` | embeddings only — its model must match the snapshots |
 | postgres (studio) | `compose.yaml` | `16.10-alpine` | |
@@ -90,7 +90,7 @@ release pins runs a stack we have not tested — you become the tester. Do it
 deliberately, check the release notes, and pin back if misbehaves:
 
 ```env
-OPENWEBUI_VERSION=v0.12.0
+OPENWEBUI_VERSION=v0.13.0
 ```
 
 ## Rolling back
@@ -117,7 +117,7 @@ the same:
 docker compose exec kb-sync python - <<'PY'
 import json, urllib.request
 print(json.load(urllib.request.urlopen("http://localhost:8080/healthz")))
-# {"status": "up_to_date", "agent_version": "0.3.0",
+# {"status": "up_to_date", "agent_version": "0.3.1",
 #  "applied_version": "2026-09-06T04:00:00Z", "stack_update": {...} | null, ...}
 PY
 ```

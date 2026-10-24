@@ -108,8 +108,8 @@ git pull --ff-only
 ./scripts/upgrade.sh      # preflight → pull → up -d → post-checks
 ```
 
-Current release **v0.3.0** — tested against Open WebUI **v0.11.3** (expected
-range `v0.11.x`), knowledge-gateway `v0.1.x`, kb-sync `v0.3.0`. Image pins
+Current release **v0.4.0** — tested against Open WebUI **v0.12.3** (expected
+range `v0.12.x`), knowledge-gateway `v0.1.x`, kb-sync `v0.3.1`. Image pins
 live in `.env` and are bumped by release; Open WebUI in particular is pinned,
 never `:latest`. Setting `OPENWEBUI_VERSION` to a newer tag opts ahead of the
 tested stack (you're the tester then). The published snapshots can carry

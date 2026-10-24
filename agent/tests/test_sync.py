@@ -231,16 +231,22 @@ class _FakeGatewayResponse:
         self.status_code = status
         self.headers = headers or {}
 
+    def json(self):
+        import json
+        return json.loads(self.text)
+
     def raise_for_status(self):
         if self.status_code >= 400:
             raise requests.RequestException(f"HTTP {self.status_code}")
 
 
 def _gateway_get(monkeypatch, body, status=200, headers=None):
-    seen = {"url": None}
+    seen = {"url": None, "urls": []}
 
     def get(url, timeout=None):
-        seen["url"] = url
+        seen["urls"].append(url)
+        if "/v1/filters/" in url:
+            seen["url"] = url
         return _FakeGatewayResponse(body, status, headers)
 
     monkeypatch.setattr("kb_sync.sync.requests.get", get, raising=True)
@@ -395,3 +401,37 @@ def test_update_hint_surfaces_without_blocking(tmp_path, monkeypatch):
 
     assert result.status == "applied"          # informational, never blocking
     assert sync.stack_update["latest"] == "0.4.0"
+
+
+def test_platform_skills_come_from_the_gateway(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    owui = FakeOpenWebUI()
+    cfg, state, sync = make_sync(tmp_path, raw=raw, openwebui=owui, monkeypatch=monkeypatch)
+    skills = '{"platform": "td", "skills": [{"id": "td-x", "name": "td-x", "files": []}]}'
+
+    def get(url, timeout=None):
+        if "/v1/skills/" in url:
+            return _FakeGatewayResponse(skills)
+        return _FakeGatewayResponse(FILTER_SOURCE)
+
+    monkeypatch.setattr("kb_sync.sync.requests.get", get, raising=True)
+    sync.run_cycle()
+
+    assert owui.skills == {"platform": "td", "ids": ["td-x"]}
+
+
+def test_gateway_without_skills_route_is_fine(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    owui = FakeOpenWebUI()
+    cfg, state, sync = make_sync(tmp_path, raw=raw, openwebui=owui, monkeypatch=monkeypatch)
+
+    def get(url, timeout=None):
+        if "/v1/skills/" in url:
+            return _FakeGatewayResponse("not found", status=404)
+        return _FakeGatewayResponse(FILTER_SOURCE)
+
+    monkeypatch.setattr("kb_sync.sync.requests.get", get, raising=True)
+    sync.run_cycle()
+
+    assert owui.get_function("td_knowledge_attribution") is not None
+    assert not hasattr(owui, "skills")
