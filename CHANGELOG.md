@@ -60,6 +60,20 @@ against it for new options.
 - **`scripts/upgrade.sh`** copies the OWUI SQLite database to
   `./owui-webui-<timestamp>.db` before upgrading the default profile.
 
+### Fixed
+
+- **Local model servers are reachable on Linux.** `open-webui` now maps
+  `host.docker.internal` to the host (`extra_hosts`), so an Ollama or LM Studio
+  connection to `http://host.docker.internal:…` works on Linux as it already
+  did on Docker Desktop. The README covers the one Linux-side step: the server
+  must listen beyond loopback.
+
+### Docs
+
+- README: GPU notes — local models use the GPU through their own server; Open
+  WebUI's `-cuda` image only speeds up its voice input (Whisper), with the
+  override needed to use it.
+
 ### Upgrade notes
 
 - **Open WebUI migrates its database** in `v0.12.0` and `v0.12.1`; a migrated

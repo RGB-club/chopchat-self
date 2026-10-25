@@ -79,7 +79,38 @@ The `ollama` container only does **embeddings** — its vectors must match the
 snapshots, keep it as the RAG embedding engine. Chat models are whatever you
 connect in OWUI: Admin Settings → Connections takes any OpenAI-compatible
 endpoint (LM Studio, llama.cpp server, vLLM, cloud providers) plus an Ollama
-connection for models on your own machine (e.g. `host.docker.internal:11434`).
+connection for models on your own machine.
+
+Model servers on the same machine are reachable as `host.docker.internal` —
+e.g. `http://host.docker.internal:11434` for Ollama,
+`http://host.docker.internal:1234/v1` for LM Studio. This works on Docker
+Desktop and, through the stack's `extra_hosts` entry, on Linux too. On Linux
+the server must also listen beyond loopback, or the container can't reach it:
+start Ollama with `OLLAMA_HOST=0.0.0.0`, turn on *Serve on Local Network* in
+LM Studio, and keep that port closed to your LAN in the firewall.
+
+**GPU.** Local chat models use the GPU through whatever serves them (Ollama,
+LM Studio …), so this stack needs nothing extra for that. Open WebUI's `-cuda`
+image (`OPENWEBUI_VERSION=v0.12.3-cuda` in `.env`) only speeds up Open WebUI's
+own voice input (Whisper speech-to-text). Embeddings and reranking run in
+other containers either way. The image is several GB larger and needs an
+NVIDIA GPU with the NVIDIA Container Toolkit (Linux/WSL), plus a
+`compose.override.yaml` that hands the GPU to Open WebUI:
+
+```yaml
+services:
+  open-webui:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+```
+
+Keep the `-cuda` suffix when you move to a new release's pin. Don't use the
+`-ollama` image: this stack already runs its own Ollama.
 
 For Claude use OWUI's native **Anthropic** connection type, not the
 OpenAI-compatible one: Anthropic's OpenAI-compat endpoint is evaluation-grade
