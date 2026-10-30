@@ -91,3 +91,27 @@ def test_manifest_key_override_and_rotation_list():
 def test_malformed_manifest_key_is_refused():
     with pytest.raises(ConfigError, match="64-character hex"):
         load_config(base_env(MANIFEST_VERIFY_KEY="paste-key-here"))
+
+
+def test_dashboard_url_defaults_to_the_platform_site():
+    assert load_config(base_env()).dashboard_url == "https://chopchat.io"
+    cfg = load_config(base_env(PLATFORM="vvvv", KNOWLEDGE_API_KEY="nak_vvvv_x"))
+    assert cfg.dashboard_url == "https://vvvvibe.io"
+
+
+def test_dashboard_url_override_and_empty():
+    # Override is accepted (trailing slash stripped); an empty value disables
+    # the account banner entirely.
+    assert load_config(base_env(DASHBOARD_URL="https://example.test/")).dashboard_url == \
+        "https://example.test"
+    assert load_config(base_env(DASHBOARD_URL="")).dashboard_url == ""
+
+
+def test_managed_inference_url_defaults_empty():
+    assert load_config(base_env()).managed_inference_url == ""
+
+
+def test_managed_inference_url_is_parsed_and_normalized():
+    cfg = load_config(base_env(MANAGED_INFERENCE_URL="https://edge.example/"))
+    assert cfg.managed_inference_url == "https://edge.example"
+

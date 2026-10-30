@@ -178,3 +178,143 @@ def test_sync_skills_without_skills_api_is_skipped():
     s.route("GET", "/api/v1/skills/", StubResponse({"detail": "Not Found"}, status_code=404))
     counts = make_admin(s).sync_skills("vvvv", [_package()])
     assert counts["failed"] == 1
+
+
+# ── Account banner (managed-site dashboard link) ─────────────────────────────
+
+BANNERS = "/api/v1/configs/banners"
+
+
+def _banner_posts(session):
+    return [b for b in _bodies(session, BANNERS) if b]
+
+
+def test_account_banner_added_and_admin_banners_kept():
+    s = StubSession()
+    s.route("GET", BANNERS, StubResponse(
+        [{"id": "admin-1", "type": "warning", "title": "M", "content": "x",
+          "dismissible": True, "timestamp": 1}]))
+    s.route("POST", BANNERS, StubResponse([]))
+
+    changed = make_admin(s).set_account_banner("https://chopchat.io")
+
+    assert changed is True
+    (body,) = _banner_posts(s)
+    assert [b["id"] for b in body["banners"]] == ["admin-1", OpenWebUIAdmin.BANNER_ID]
+    ours = body["banners"][-1]
+    assert "https://chopchat.io/dashboard" in ours["content"]
+    assert ours["dismissible"] is True
+
+
+def test_account_banner_unchanged_is_not_rewritten():
+    admin = make_admin(StubSession())
+    stored = admin._account_banner("https://chopchat.io", True)  # exact stored shape
+    s = StubSession()
+    s.route("GET", BANNERS, StubResponse([stored]))
+
+    changed = make_admin(s).set_account_banner("https://chopchat.io")
+
+    assert changed is False
+    assert not any(c[0] == "POST" and c[1].endswith(BANNERS) for c in s.calls)
+
+
+def test_account_banner_unregistered_invites_a_sign_in():
+    s = StubSession()
+    s.route("GET", BANNERS, StubResponse([]))
+    s.route("POST", BANNERS, StubResponse([]))
+
+    make_admin(s).set_account_banner("https://chopchat.io", registered=False)
+
+    (body,) = _banner_posts(s)
+    ours = body["banners"][-1]
+    assert "https://chopchat.io/dashboard" in ours["content"]
+    assert "Sign in or create a free account" in ours["content"]
+
+
+def test_account_banner_removed_when_disabled():
+    s = StubSession()
+    s.route("GET", BANNERS, StubResponse([
+        {"id": OpenWebUIAdmin.BANNER_ID, "type": "info", "title": "Your account",
+         "content": "gone", "dismissible": True, "timestamp": 1},
+        {"id": "admin-1", "type": "warning", "title": "M", "content": "y",
+         "dismissible": True, "timestamp": 2},
+    ]))
+    s.route("POST", BANNERS, StubResponse([]))
+
+    changed = make_admin(s).set_account_banner(None)
+
+    assert changed is True
+    (body,) = _banner_posts(s)
+    assert [b["id"] for b in body["banners"]] == ["admin-1"]
+
+
+def test_account_banner_absent_and_disabled_is_a_noop():
+    s = StubSession()
+    s.route("GET", BANNERS, StubResponse([]))
+
+    assert make_admin(s).set_account_banner(None) is False
+    assert not any(c[0] == "POST" and c[1].endswith(BANNERS) for c in s.calls)
+
+
+def test_account_banner_api_failure_is_non_fatal():
+    s = StubSession()
+    s.route("GET", BANNERS, StubResponse({"detail": "forbidden"}, status_code=403))
+
+    assert make_admin(s).set_account_banner("https://chopchat.io") is False
+
+
+MANAGED = "/openai/config"
+
+
+def _openai_posts(session):
+    return [c[2].get("json") for c in session.calls if c[0] == "POST" and c[1].endswith(MANAGED)]
+
+
+def test_managed_inference_connection_is_added():
+    s = StubSession()
+    s.route("GET", MANAGED, StubResponse(
+        {"OPENAI_API_BASE_URLS": [], "OPENAI_API_KEYS": [], "OPENAI_API_CONFIGS": {}}))
+    s.route("POST", MANAGED, StubResponse({}))
+
+    changed = make_admin(s).ensure_managed_inference_connection("https://edge.test/", "nak_vvvv_x")
+
+    assert changed is True
+    (body,) = _openai_posts(s)
+    assert body["OPENAI_API_BASE_URLS"] == ["https://edge.test/v1"]
+    assert body["OPENAI_API_KEYS"] == ["nak_vvvv_x"]
+    assert body["OPENAI_API_CONFIGS"]["0"]["enable"] is True
+
+
+def test_managed_inference_connection_preserves_existing():
+    s = StubSession()
+    s.route("GET", MANAGED, StubResponse({
+        "OPENAI_API_BASE_URLS": ["https://byok.internal/v1"],
+        "OPENAI_API_KEYS": ["master"],
+        "OPENAI_API_CONFIGS": {"0": {"enable": True, "prefix_id": "byok"}},
+    }))
+    s.route("POST", MANAGED, StubResponse({}))
+
+    make_admin(s).ensure_managed_inference_connection("https://edge.test", "nak_vvvv_x")
+
+    (body,) = _openai_posts(s)
+    assert body["OPENAI_API_BASE_URLS"] == ["https://byok.internal/v1", "https://edge.test/v1"]
+    assert body["OPENAI_API_KEYS"] == ["master", "nak_vvvv_x"]
+    assert body["OPENAI_API_CONFIGS"]["0"]["prefix_id"] == "byok"
+
+
+def test_managed_inference_connection_is_idempotent():
+    s = StubSession()
+    s.route("GET", MANAGED, StubResponse({
+        "OPENAI_API_BASE_URLS": ["https://edge.test/v1"],
+        "OPENAI_API_KEYS": ["nak_vvvv_x"],
+        "OPENAI_API_CONFIGS": {"0": {"enable": True}},
+    }))
+
+    assert make_admin(s).ensure_managed_inference_connection("https://edge.test", "nak_vvvv_x") is False
+    assert not _openai_posts(s)
+
+
+def test_managed_inference_connection_empty_is_a_noop():
+    s = StubSession()
+    assert make_admin(s).ensure_managed_inference_connection("", "nak_vvvv_x") is False
+    assert s.calls == []

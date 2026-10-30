@@ -38,6 +38,26 @@ services:
       DEFAULT_USER_ROLE:         "pending"
       ENABLE_ORJSON:             "True"
 
+      # ── Branded starter cards on a fresh chat (the "Suggested" row). First
+      # boot only — an existing database keeps its saved suggestions; change
+      # them per model in Admin → Models, or globally in Admin → Settings →
+      # Models → Default. Override per install with a compose.override.yaml
+      # (an .env entry cannot win over this block). Format:
+      #   [{"title": ["headline", "subtitle"], "content": "prompt sent"}]
+      DEFAULT_PROMPT_SUGGESTIONS: >-
+        [{"title": ["Why isn't my CHOP cooking?", "trace a frozen network"], "content": "Values in my TouchDesigner network stopped updating. List the usual causes from most to least likely (bypass or lock flags, a broken export, cook-on-demand, a paused timeline) and, for each, the quickest way to confirm or rule it out."},
+        {"title": ["Write my first GLSL TOP", "an animated gradient"], "content": "Give me a minimal GLSL TOP pixel shader for TouchDesigner that draws a gradient animated over time. Show how to feed time in as a uniform from the parameters, then explain the shader line by line."},
+        {"title": ["Find what's eating my frames", "an ordered perf checklist"], "content": "My TouchDesigner project drops below its target frame rate. Give me an ordered checklist: what to look at first in the Performance Monitor, and how to tell CPU cook time apart from GPU load, oversized TOP resolutions and per-frame Python."},
+        {"title": ["Review my open project", "via the live plugin"], "content": "Inspect the project I have open: list any errors and warnings, operators that cook every frame without needing to, and the one change that would simplify it most. Name each operator by its path."}]
+
+      # ── Plugin tools: the chat plugin registers the local bridge and each
+      # running MCP hub (twozero …) as per-user tool servers that run in the
+      # browser. Non-admins need this permission or OWUI drops the setting;
+      # the Integrations tab lets users see and remove those entries.
+      # (First boot only — an existing database keeps its saved permissions.)
+      USER_PERMISSIONS_FEATURES_DIRECT_TOOL_SERVERS: "true"
+      ENABLE_DIRECT_INTEGRATIONS: "true"
+
       # ── Knowledge RAG wiring ────────────────────────────────────────────
       OLLAMA_BASE_URL:           "http://ollama:11434"
       VECTOR_DB:                 "qdrant"
@@ -149,6 +169,10 @@ services:
       PLATFORM:                 "td"
       KNOWLEDGE_API_URL:        "${KNOWLEDGE_API_URL:?set KNOWLEDGE_API_URL in .env}"
       KNOWLEDGE_API_KEY:        "${KNOWLEDGE_API_KEY:-}"
+      # Optional: point chat at the platform's managed-inference edge (paid from
+      # your prepaid credits, no per-token markup). Empty = bring your own model.
+      # Requires the account key above with managed inference turned on.
+      MANAGED_INFERENCE_URL:    "${MANAGED_INFERENCE_URL:-}"
       QDRANT_URL:               "http://qdrant:6333"
       OLLAMA_URL:               "http://ollama:11434"
       OPENWEBUI_URL:            "http://open-webui:8080"

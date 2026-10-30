@@ -29,6 +29,15 @@ BUILTIN_MANIFEST_VERIFY_KEYS = {
     "td": "19fc3c8d345609db660038636000c3c485ccf088905fb778026968ea472fcf94",
     "vvvv": "cfa6a52ff3343c3bc8cf405ce9a9215062efe7ffa494456c9c54551fe3cff0db",
 }
+
+# The managed-site account dashboard. There is no self-hosted dashboard, so a
+# registered self-hoster (KNOWLEDGE_API_KEY set) is pointed at the product's
+# website for credits, attribution and the self-host key. DASHBOARD_URL
+# overrides; an empty value hides the OWUI banner the agent installs.
+DEFAULT_DASHBOARD_URL = {
+    "td": "https://chopchat.io",
+    "vvvv": "https://vvvvibe.io",
+}
 _HEX_KEY_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 NO_KEY_MODE_MESSAGE = (
@@ -65,6 +74,13 @@ class Config:
     # retrieval filter from it (the exact filter that gateway was built
     # against) and configures the filter's valves with the same URL.
     knowledge_gateway_url: str
+    # Managed-site account dashboard (base URL, no trailing slash). Empty
+    # disables the account banner the agent installs into OWUI.
+    dashboard_url: str
+    # Managed-inference edge base URL (an OpenAI-compatible endpoint that
+    # authenticates with the account key). Empty → no inference connection is
+    # installed; the stack stays bring-your-own-model.
+    managed_inference_url: str = ""
 
     @property
     def bootstrap_mode(self) -> bool:
@@ -156,6 +172,18 @@ def load_config(env: dict | None = None) -> Config:
 
     gateway_url = (env.get("KNOWLEDGE_GATEWAY_URL") or "http://knowledge-gateway:8001").rstrip("/")
 
+    # Empty → disabled (no OWUI connection installed).
+    managed_inference_url = (env.get("MANAGED_INFERENCE_URL") or "").strip().rstrip("/")
+
+    # Unset → the platform's managed dashboard; set (even to "") → as given, so
+    # an operator can point at a custom domain or blank the banner entirely.
+    dashboard_env = env.get("DASHBOARD_URL")
+    dashboard_url = (
+        DEFAULT_DASHBOARD_URL.get(platform, "")
+        if dashboard_env is None
+        else dashboard_env.strip().rstrip("/")
+    )
+
     return Config(
         platform=platform,
         knowledge_api_url=_require(env, "KNOWLEDGE_API_URL").rstrip("/"),
@@ -174,4 +202,6 @@ def load_config(env: dict | None = None) -> Config:
         recover_mode=recover_mode,
         http_timeout=timeout,
         knowledge_gateway_url=gateway_url,
+        dashboard_url=dashboard_url,
+        managed_inference_url=managed_inference_url,
     )

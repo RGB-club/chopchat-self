@@ -111,6 +111,8 @@ class KnowledgeSynchronizer:
             # the next weekly check repairs it with a cheap /api/tags call.
             self.ensure_embedding_model(manifest)
             self.ensure_functions()
+            self.ensure_account_banner()
+            self.ensure_managed_inference()
             return SyncResult("up_to_date", f"version {manifest.version} already applied")
 
         # Gate BEFORE anything is written: a stack that is too old for this
@@ -124,6 +126,8 @@ class KnowledgeSynchronizer:
         self.swap_alias(manifest.collection, physical)
         self.prune(manifest.collection, physical)
         self.ensure_functions()
+        self.ensure_account_banner()
+        self.ensure_managed_inference()
 
         self.state.save(applied_version=manifest.version, applied_collection=physical)
         logger.info("sync: applied %s → %s", manifest.version, physical)
@@ -176,6 +180,52 @@ class KnowledgeSynchronizer:
             counts = self.openwebui.sync_skills(self.cfg.platform, packages)
             logger.info("owui: skills %s", ", ".join(f"{k} {v}" for k, v in counts.items() if v)
                         or "unchanged")
+
+    def ensure_account_banner(self) -> None:
+        """Point self-hosters at the managed account dashboard.
+
+        There is no self-hosted dashboard, so the banner always links to the
+        managed site — and it is always shown when a dashboard URL is
+        configured. A knowledge key marks the stack as one that belongs to an
+        account holder (the wording says "open your dashboard"); without a key
+        the visitor may still have an account (e.g. registered for
+        attribution), so the banner stays and invites a sign-in instead of
+        locking that user out. ``/dashboard`` shows the login itself when the
+        visitor is signed out.
+        """
+        if self.openwebui is None:
+            return
+        try:
+            self.openwebui.set_account_banner(
+                self.cfg.dashboard_url or None,
+                registered=bool(self.cfg.knowledge_api_key),
+            )
+        except OpenWebUIError as exc:
+            logger.warning("owui: account banner failed (chat still works): %s", exc)
+
+    def ensure_managed_inference(self) -> None:
+        """Point chat at the platform's managed-inference edge, when configured.
+
+        Only acts when MANAGED_INFERENCE_URL is set and the stack has an account
+        key (the credential the edge authenticates). A no-op otherwise, so a
+        bring-your-own-model stack is untouched. Best-effort: a failure leaves
+        chat working on the stack's own models.
+        """
+        if self.openwebui is None or not self.cfg.managed_inference_url:
+            return
+        if not self.cfg.knowledge_api_key:
+            logger.info(
+                "managed inference: MANAGED_INFERENCE_URL is set but "
+                "KNOWLEDGE_API_KEY is empty — skipping (the edge needs the "
+                "account key as the credential)."
+            )
+            return
+        try:
+            self.openwebui.ensure_managed_inference_connection(
+                self.cfg.managed_inference_url, self.cfg.knowledge_api_key
+            )
+        except OpenWebUIError as exc:
+            logger.warning("owui: managed-inference connection failed: %s", exc)
 
     def _filter_valves(self) -> dict:
         """Valves the filter needs to talk to THIS stack.

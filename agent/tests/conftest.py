@@ -33,6 +33,7 @@ def make_config(tmp_path, **overrides) -> Config:
         recover_mode="server",
         http_timeout=5,
         knowledge_gateway_url="http://knowledge-gateway:8001",
+        dashboard_url="https://chopchat.io",
     )
     defaults.update(overrides)
     return Config(**defaults)
@@ -111,6 +112,8 @@ class FakeOpenWebUI:
     def __init__(self):
         self.functions: dict[str, dict] = {}
         self.valves: dict[str, dict] = {}
+        self.account_banner: str | None = None
+        self.account_banner_registered: bool | None = None
 
     def get_function(self, func_id):
         return self.functions.get(func_id)
@@ -131,6 +134,11 @@ class FakeOpenWebUI:
 
     def set_valves(self, func_id, valves):
         self.valves[func_id] = dict(valves)
+
+    def set_account_banner(self, dashboard_url, registered=True):
+        self.account_banner = dashboard_url
+        self.account_banner_registered = registered
+        return True
 
 
 def make_manifest_payload(**overrides) -> dict:

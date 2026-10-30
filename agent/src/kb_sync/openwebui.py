@@ -9,6 +9,10 @@ Uses OWUI's admin REST API:
     POST /api/v1/functions/id/{id}/toggle/global
     GET  /api/v1/functions/id/{id}/valves
     POST /api/v1/functions/id/{id}/valves/update
+    GET  /api/v1/configs/banners
+    POST /api/v1/configs/banners
+    GET  /openai/config
+    POST /openai/config
 
 Requires OPENWEBUI_ADMIN_EMAIL / OPENWEBUI_ADMIN_PASSWORD. If they are not
 configured the synchroniser skips function management (install the filter
@@ -19,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import time
 
 import requests
 
@@ -162,6 +167,142 @@ class OpenWebUIAdmin:
                 "Admin → Functions → %s: %s",
                 func_id, exc, func_id, valves,
             )
+
+    # ── Account banner ───────────────────────────────────────────────────────
+    # A self-hoster manages credits, attribution and the self-host key on the
+    # managed site — there is no self-hosted dashboard — so the agent points
+    # the stack's OWUI at it with a banner on the new-chat screen.
+
+    BANNER_ID = "chopchat-account"
+
+    def set_account_banner(self, dashboard_url: str | None, registered: bool = True) -> bool:
+        """Show (or clear) the "account" banner in OWUI.
+
+        ``dashboard_url`` falsy removes the banner. ``registered`` only picks
+        the call to action: a stack with a knowledge key is known to belong to
+        an account holder; without one the visitor may still have an account
+        (e.g. registered for attribution), so the banner still appears and
+        invites a sign-in rather than leaving that user with nothing.
+        ``/dashboard`` sends a signed-out visitor to the site's login by
+        itself. Banners an admin set are preserved — only the banner with our
+        id is touched, and only when its text actually changes, so a weekly
+        cycle never rewrites (and never resets a user's dismissal of) an
+        unchanged banner. Returns True when the stored banners changed.
+        """
+        try:
+            stored = self._request("GET", "/api/v1/configs/banners")
+        except OpenWebUIError as exc:
+            logger.warning("owui: could not read banners (%s) — left unchanged", exc)
+            return False
+        stored = stored if isinstance(stored, list) else []
+        others = [b for b in stored if b.get("id") != self.BANNER_ID]
+        existing = next((b for b in stored if b.get("id") == self.BANNER_ID), None)
+        wanted = self._account_banner(dashboard_url, registered) if dashboard_url else None
+
+        if wanted is None and existing is None:
+            return False
+        if (wanted is not None and existing is not None
+                and self._banner_sig(wanted) == self._banner_sig(existing)):
+            return False
+
+        banners = others + ([wanted] if wanted is not None else [])
+        try:
+            self._request("POST", "/api/v1/configs/banners", json={"banners": banners})
+        except OpenWebUIError as exc:
+            logger.warning(
+                "owui: could not set the account banner (%s) — set it under "
+                "Admin → Settings → Banners", exc,
+            )
+            return False
+        logger.info("owui: account banner %s", "set" if wanted is not None else "removed")
+        return True
+
+    @staticmethod
+    def _banner_sig(banner: dict) -> tuple:
+        """The banner fields we manage. OWUI's timestamp is excluded so an
+        unchanged banner is not rewritten on every cycle."""
+        return (banner.get("type"), banner.get("title"),
+                banner.get("content"), banner.get("dismissible"))
+
+    def _account_banner(self, dashboard_url: str, registered: bool) -> dict:
+        base = str(dashboard_url).rstrip("/")
+        action = ("Open your dashboard →" if registered
+                  else "Sign in or create a free account →")
+        return {
+            "id": self.BANNER_ID,
+            "type": "info",
+            "title": "Your account",
+            "content": (
+                "Manage your credits, attribution and self-host key on the "
+                f'website. <a href="{base}/dashboard" target="_blank" '
+                f'rel="noreferrer">{action}</a>'
+            ),
+            "dismissible": True,
+            "timestamp": int(time.time()),
+        }
+
+    # ── Managed inference connection ─────────────────────────────────────────
+    # A self-hoster who has opted a key into managed inference (dashboard) and
+    # set MANAGED_INFERENCE_URL gets an OpenAI-compatible connection pointing
+    # at the platform edge installed here. The credential is the stack's own
+    # KNOWLEDGE_API_KEY (the same `nak_`/`ntk_` key). Merged, never
+    # destructive: existing connections — including admin-made ones — are
+    # preserved. The opt-in is enforced at the website; a key without it simply
+    # returns 403 and chat shows no managed models.
+
+    def ensure_managed_inference_connection(self, base_url: str, api_key: str) -> bool:
+        """Install/refresh the managed-inference OpenAI connection. Best-effort:
+        any failure is logged (with the manual fallback) and never raised."""
+        if not base_url or not api_key:
+            return False
+        try:
+            stored = self._request("GET", "/openai/config")
+        except OpenWebUIError as exc:
+            logger.warning(
+                "owui: could not read the OpenAI config (%s) — add the "
+                "managed-inference connection under Admin → Settings → Connections",
+                exc,
+            )
+            return False
+        stored = stored if isinstance(stored, dict) else {}
+        urls = list(stored.get("OPENAI_API_BASE_URLS") or [])
+        keys = list(stored.get("OPENAI_API_KEYS") or [])
+        configs = dict(stored.get("OPENAI_API_CONFIGS") or {})
+        while len(keys) < len(urls):
+            keys.append("")
+
+        target = base_url.rstrip("/") + "/v1"
+        if target in urls:
+            idx = urls.index(target)
+            if keys[idx] == api_key and configs.get(str(idx), {}).get("enable", True):
+                return False
+            keys[idx] = api_key
+        else:
+            idx = len(urls)
+            urls.append(target)
+            keys.append(api_key)
+        configs[str(idx)] = {**(configs.get(str(idx)) or {}), "enable": True}
+
+        try:
+            self._request(
+                "POST",
+                "/openai/config",
+                json={
+                    "OPENAI_API_BASE_URLS": urls,
+                    "OPENAI_API_KEYS": keys,
+                    "OPENAI_API_CONFIGS": configs,
+                },
+            )
+        except OpenWebUIError as exc:
+            logger.warning(
+                "owui: could not install the managed-inference connection (%s) — "
+                "add it under Admin → Settings → Connections: %s (key = your "
+                "self-host api key). Chat keeps working without it.",
+                exc, target,
+            )
+            return False
+        logger.info("owui: managed-inference connection ready at %s", target)
+        return True
 
     # ── Platform skills ──────────────────────────────────────────────────────
     # Same rules as the hosted installer (rag-pipeline install_owui_filters.py):

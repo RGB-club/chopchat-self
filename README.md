@@ -71,7 +71,9 @@ Contributors chip is the only credit self-host produces.
    [chopchat.io](https://chopchat.io), open *Dashboard → self-host*, create a
    key (`nak_td_…`, see [docs/api-key.md](docs/api-key.md)) and paste it into
    `.env` as `KNOWLEDGE_API_KEY`, then `docker compose up -d` again. Without
-   a key the agent checks for updates only when you restart it.
+   a key the agent checks for updates only when you restart it. Open WebUI
+   always shows a dismissible **Your account** banner linking to your
+   dashboard on chopchat.io — credits, attribution and your self-host key.
 
 ## Use your own models
 
@@ -145,7 +147,7 @@ git pull --ff-only
 ```
 
 Current release **v0.4.0** — tested against Open WebUI **v0.12.3** (expected
-range `v0.12.x`), knowledge-gateway `v0.1.x`, kb-sync `v0.3.1`. Image pins
+range `v0.12.x`), knowledge-gateway `v0.1.x`, kb-sync `v0.3.3`. Image pins
 live in `.env` and are bumped by release; Open WebUI in particular is pinned,
 never `:latest`. Setting `OPENWEBUI_VERSION` to a newer tag opts ahead of the
 tested stack (you're the tester then). The published snapshots can carry

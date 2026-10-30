@@ -435,3 +435,43 @@ def test_gateway_without_skills_route_is_fine(tmp_path, monkeypatch):
 
     assert owui.get_function("td_knowledge_attribution") is not None
     assert not hasattr(owui, "skills")
+
+
+# ── Account banner: registered self-hosters are pointed at the managed site ──
+
+def test_account_banner_always_shows_and_flags_registration(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    _gateway_get(monkeypatch, FILTER_SOURCE)
+
+    # Registered (key set): the stack's OWUI points at the managed dashboard.
+    owui = FakeOpenWebUI()
+    cfg, state, sync = make_sync(tmp_path, raw=raw, openwebui=owui, monkeypatch=monkeypatch)
+    sync.run_cycle()
+    assert owui.account_banner == "https://chopchat.io"
+    assert owui.account_banner_registered is True
+
+    # No key: the visitor may still have an account (e.g. attribution), so the
+    # banner stays and only its wording changes to invite a sign-in — nobody is
+    # locked out of their account.
+    owui2 = FakeOpenWebUI()
+    cfg2, state2, sync2 = make_sync(
+        tmp_path, config=make_config(tmp_path, knowledge_api_key=""),
+        raw=raw, openwebui=owui2, monkeypatch=monkeypatch,
+    )
+    sync2.run_cycle()
+    assert owui2.account_banner == "https://chopchat.io"
+    assert owui2.account_banner_registered is False
+
+
+def test_account_banner_hidden_when_dashboard_url_blank(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    owui = FakeOpenWebUI()
+    cfg, state, sync = make_sync(
+        tmp_path, config=make_config(tmp_path, dashboard_url=""),
+        raw=raw, openwebui=owui, monkeypatch=monkeypatch,
+    )
+    _gateway_get(monkeypatch, FILTER_SOURCE)
+
+    sync.run_cycle()
+
+    assert owui.account_banner is None

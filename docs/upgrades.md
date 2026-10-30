@@ -19,7 +19,7 @@ Every stack release declares what it was tested against. Current release
 
 | Component | Pinned in | Version | Notes |
 |---|---|---|---|
-| kb-sync (agent) | `.env` / `compose.yaml` | `v0.3.1` | enforces the manifest's stack floors |
+| kb-sync (agent) | `.env` / `compose.yaml` | `v0.3.3` | enforces the manifest's stack floors |
 | knowledge-gateway | `.env` / `compose.yaml` | `v0.1.x` | serves the OWUI filter + `X-Gateway-Version` |
 | rerank-service | `.env` / `compose.yaml` | `v0.1.x` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
 | open-webui | `.env` (`OPENWEBUI_VERSION`) | `v0.12.3` | **tested** tag; expected range `v0.12.x` |
@@ -117,7 +117,7 @@ the same:
 docker compose exec kb-sync python - <<'PY'
 import json, urllib.request
 print(json.load(urllib.request.urlopen("http://localhost:8080/healthz")))
-# {"status": "up_to_date", "agent_version": "0.3.1",
+# {"status": "up_to_date", "agent_version": "0.3.3",
 #  "applied_version": "2026-09-06T04:00:00Z", "stack_update": {...} | null, ...}
 PY
 ```

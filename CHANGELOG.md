@@ -31,6 +31,24 @@ against it for new options.
     values set in Admin → Functions survive each cycle;
   - an unchanged filter is no longer rewritten, which keeps Open WebUI's new
     function version history to real changes.
+- **Account banner.** kb-sync `0.3.2` (same `v0.3` image tag) installs a
+  dismissible "Your account" banner in Open WebUI linking to the dashboard on
+  the website (credits, attribution, the self-host key) — there is no
+  self-hosted dashboard. A stack with `KNOWLEDGE_API_KEY` is treated as the
+  account holder's ("open your dashboard"); without a key the banner still
+  shows and invites a sign-in, so a user who has an account but no key in
+  `.env` (e.g. registered for attribution) is never locked out. Override the
+  base with `DASHBOARD_URL`, or set it empty to hide the banner.
+- **Managed inference from the stack.** kb-sync `0.3.3` (same `v0.3` image
+  tag). Set `MANAGED_INFERENCE_URL` **and** turn on *managed inference* for the
+  key (Dashboard → self-host → the per-key toggle), and kb-sync installs an
+  OpenAI-compatible connection pointing at the platform's inference, so chat can
+  use our models paid from your prepaid credits (1:1, no token markup) instead
+  of running your own. Off by default: with the URL empty, or the toggle off, no
+  connection is installed and nothing about inference leaves your machine. In
+  this mode your prompts and the knowledge excerpts your stack attaches are sent
+  to us (and on to the model provider). Existing connections, including your
+  own, are preserved.
 - **Platform skills.** kb-sync installs the skills the gateway bundles
   (`GET /v1/skills/<platform>`) as Open WebUI workspace skills, readable by
   every user — with Open WebUI's Skills tool the model finds and loads them on
