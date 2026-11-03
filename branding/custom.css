@@ -1,0 +1,99 @@
+/*
+ * ChopChat theme for Open WebUI (tested against v0.12.3).
+ *
+ * OWUI loads /static/custom.css before its own bundle. Everything here is
+ * unlayered, so it wins over Tailwind's layered theme/utilities without
+ * !important (exceptions are marked).
+ *
+ * License: colors only. The Open WebUI name, logo, favicon and splash images
+ * must stay as they are (OWUI license, clause 4) — do not hide, cover or
+ * replace them from here.
+ *
+ * Upgrade check: the gray ramp is OWUI's own variable set and is stable. The
+ * accent rules further down use element ids/roles; after an OWUI bump, check
+ * the send button, toggles, links and focus rings still pick up the accent.
+ */
+
+/* ── Brand accent (website: src/platform/td.ts) ──────────────────────────── */
+:root {
+	--brand-accent: #ff4d00;
+	--brand-accent-contrast: #160700;
+}
+html:not(.dark) {
+	/* Orange turns muddy on white; the site uses blue in its light theme. */
+	--brand-accent: #2f6fbf;
+	--brand-accent-contrast: #ffffff;
+}
+
+/* ── Neutrals ────────────────────────────────────────────────────────────────
+ * OWUI paints the whole UI from this ramp, light and dark alike:
+ *   dark:  950 sidebar · 900 chat area · 850 inputs/cards/code · 800 borders
+ *   light: white chat area · 50 sidebar · 100/200 cards and borders
+ * The ends match the website (#090b09 background, #f6f7f3 light background).
+ * The chat area stays at OWUI's own lightness (one step above the site
+ * background) so long answers and code blocks keep their layering.
+ * "OLED dark" users still get pure black: OWUI sets 800–950 inline for it.
+ */
+:root {
+	--color-gray-50: #f6f7f3;
+	--color-gray-100: #eef1e9;
+	--color-gray-200: #dbe0d3;
+	--color-gray-300: #c5ccbf;
+	--color-gray-400: #a9b0a5;
+	--color-gray-500: #8a918a;
+	--color-gray-600: #5f665b;
+	--color-gray-700: #464d44;
+	--color-gray-800: #2d332c;
+	--color-gray-850: #1f241e;
+	--color-gray-900: #141814;
+	--color-gray-950: #090b09;
+}
+
+/* Loading screen behind the (unchanged) OWUI logo. OWUI's own rule comes later
+ * in the page, hence !important. */
+html.dark #splash-screen {
+	background: var(--color-gray-900) !important;
+}
+
+/* ── Accent, kept to a few small elements ────────────────────────────────── */
+
+/* Send button (OWUI: black / white when there is something to send). */
+#send-message-button:not(:disabled) {
+	background-color: var(--brand-accent);
+	color: var(--brand-accent-contrast);
+}
+#send-message-button:not(:disabled):hover {
+	background-color: color-mix(in srgb, var(--brand-accent) 85%, var(--brand-accent-contrast));
+}
+
+/* Toggles that are on (bits-ui switch: OWUI uses black / white). */
+button[role='switch'][data-state='checked'] {
+	background-color: var(--brand-accent);
+}
+button[role='switch'][data-state='checked'] > span {
+	background-color: var(--brand-accent-contrast);
+}
+
+/* Links inside answers. */
+.markdown-prose a {
+	color: var(--brand-accent);
+	text-decoration-color: color-mix(in srgb, var(--brand-accent) 45%, transparent);
+}
+.markdown-prose a:hover {
+	text-decoration-color: currentColor;
+}
+
+/* Keyboard focus rings (OWUI: blue-500). Same selectors as OWUI's app.css. */
+:focus-visible:not(.ProseMirror):not([contenteditable='true']):not(input):not(textarea),
+.focus-ring:focus-visible {
+	outline-color: var(--brand-accent);
+}
+
+/* Text cursor in the message box, and selected text. */
+#chat-input,
+#chat-input .ProseMirror {
+	caret-color: var(--brand-accent);
+}
+::selection {
+	background-color: color-mix(in srgb, var(--brand-accent) 30%, transparent);
+}

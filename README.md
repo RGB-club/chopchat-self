@@ -134,6 +134,7 @@ knowledge is a supported mode on every route.
 | [docs/telemetry.md](docs/telemetry.md) | Attribution opt-in/out (telemetry is off by default) |
 | [docs/studio-scaling.md](docs/studio-scaling.md) | Postgres/Redis profile, multi-instance, SQLite→Postgres upgrade |
 | [docs/upgrades.md](docs/upgrades.md) | How updates arrive, version pins, compatibility, rollback |
+| [docs/theme.md](docs/theme.md) | Chat colors, using your own stylesheet |
 | [agent/](agent/) | kb-sync agent source, tests, image build |
 
 ## Updates

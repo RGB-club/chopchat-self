@@ -87,6 +87,9 @@ services:
 
     volumes:
       - owui_data:/app/backend/data
+      # Chat theme (docs/theme.md). Mounted into the build dir: Open WebUI
+      # refills its served static dir from there on every start.
+      - ${OWUI_CUSTOM_CSS:-./branding/custom.css}:/app/build/static/custom.css:ro
     depends_on:
       qdrant:
         condition: service_started

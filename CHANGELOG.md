@@ -12,6 +12,14 @@ against it for new options.
 
 ## [0.4.0] — unreleased
 
+### Added
+
+- **Chat theme.** Open WebUI now uses the website's dark neutrals and the
+  brand accent (send button, toggles, links, focus rings), from
+  `branding/custom.css`. Set `OWUI_CUSTOM_CSS` in `.env` to use your own
+  stylesheet; see [docs/theme.md](docs/theme.md). The Open WebUI name and
+  logo are unchanged.
+
 ### Changed
 
 - **Open WebUI `v0.11.3` → `v0.12.3`** (tested pin; expected range `v0.12.x`).
