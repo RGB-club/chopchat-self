@@ -126,6 +126,31 @@ base instead: from your IDE via the **ChopChat Wizard** MCP
 the hosted chat at [chopchat.io](https://chopchat.io). Local weights + hosted
 knowledge is a supported mode on every route.
 
+## The TouchDesigner plugin
+
+The [ChopChat plugin](../client) works against this stack: create
+`chopchat/.env` in TouchDesigner's preferences folder
+(`print(app.preferencesFolder)`) with `OWUI_URL=http://localhost:3100` and the
+plugin loads your chat. Two of its three PC switches work fully self-hosted:
+
+- **Files** — the chat in this window reads and edits your project files
+  through the agent's own face on `127.0.0.1:7131`.
+- **Claude** — your own signed-in Claude Code as the chat's model ("Claude ·
+  this PC").
+
+**Remote** — reaching this PC from your phone or another device — is
+**hosted-only** and stays hidden in the plugin here. It links a PC through our
+account website (`/api/remote/devices`) and connects out to our relay; both are
+part of the hosted service. A Tailscale or Cloudflare tunnel is *not* a
+substitute for it: the relay speaks its own frame protocol and resolves the
+user through the website, which a plain HTTP tunnel does not provide.
+
+Want the same reach self-hosted? Use Open WebUI's own connections instead:
+expose this machine with a tunnel and add it in Open WebUI as an **admin Open
+Terminal connection** (files and a terminal) or an **MCP connection** (your
+editor tools) at the tunnel URL. Why the hosted product builds on a relay
+instead is in `remote-relay-design.md` §3.
+
 ## Documentation
 
 | Doc | Contents |
