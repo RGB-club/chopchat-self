@@ -99,7 +99,7 @@ class KnowledgeSynchronizer:
         self._stack_update = stack_update_hint(__version__, manifest)
         if self._stack_update:
             logger.info(
-                "stack update available: this stack runs kb-sync %s, latest is %s "
+                "stack update available: this stack runs knowledge-base-sync %s, latest is %s "
                 "(%s) — update at your convenience: git pull && ./scripts/upgrade.sh",
                 __version__, self._stack_update.get("latest"),
                 self._stack_update.get("url") or "docs/upgrades.md",
@@ -155,7 +155,7 @@ class KnowledgeSynchronizer:
                 content=content,
                 description=(
                     "Attribution + contributors chip for the pulled community knowledge base. "
-                    "Installed and kept current by kb-sync from the knowledge gateway."
+                    "Installed and kept current by knowledge-base-sync from the knowledge gateway."
                 ),
                 valves=self._filter_valves(),
             )

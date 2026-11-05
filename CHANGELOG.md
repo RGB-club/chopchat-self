@@ -27,7 +27,7 @@ against it for new options.
   per-model controls (e.g. reasoning effort), skills with files and version
   history for models, functions and prompts. Full upstream notes:
   <https://github.com/open-webui/open-webui/releases>.
-- **kb-sync `0.3.1`** (same `v0.3` image tag):
+- **knowledge-base-sync `0.3.1`** (same `v0.3` image tag):
   - the retrieval filter is now switched **on** after install. Open WebUI
     creates functions inactive and only runs active global filters, so a fresh
     stack could run without community knowledge until an admin enabled it by
@@ -39,7 +39,7 @@ against it for new options.
     values set in Admin → Functions survive each cycle;
   - an unchanged filter is no longer rewritten, which keeps Open WebUI's new
     function version history to real changes.
-- **Account banner.** kb-sync `0.3.2` (same `v0.3` image tag) installs a
+- **Account banner.** knowledge-base-sync `0.3.2` (same `v0.3` image tag) installs a
   dismissible "Your account" banner in Open WebUI linking to the dashboard on
   the website (credits, attribution, the self-host key) — there is no
   self-hosted dashboard. A stack with `KNOWLEDGE_API_KEY` is treated as the
@@ -47,9 +47,9 @@ against it for new options.
   shows and invites a sign-in, so a user who has an account but no key in
   `.env` (e.g. registered for attribution) is never locked out. Override the
   base with `DASHBOARD_URL`, or set it empty to hide the banner.
-- **Managed inference from the stack.** kb-sync `0.3.3` (same `v0.3` image
+- **Managed inference from the stack.** knowledge-base-sync `0.3.3` (same `v0.3` image
   tag). Set `MANAGED_INFERENCE_URL` **and** turn on *managed inference* for the
-  key (Dashboard → self-host → the per-key toggle), and kb-sync installs an
+  key (Dashboard → self-host → the per-key toggle), and knowledge-base-sync installs an
   OpenAI-compatible connection pointing at the platform's inference, so chat can
   use our models paid from your prepaid credits (1:1, no token markup) instead
   of running your own. Off by default: with the URL empty, or the toggle off, no
@@ -57,7 +57,7 @@ against it for new options.
   this mode your prompts and the knowledge excerpts your stack attaches are sent
   to us (and on to the model provider). Existing connections, including your
   own, are preserved.
-- **Platform skills.** kb-sync installs the skills the gateway bundles
+- **Platform skills.** knowledge-base-sync installs the skills the gateway bundles
   (`GET /v1/skills/<platform>`) as Open WebUI workspace skills, readable by
   every user — with Open WebUI's Skills tool the model finds and loads them on
   its own. vvvvibe ships the 14 vvvv gamma skills by Tebjan Halm
@@ -71,12 +71,12 @@ against it for new options.
     during a turn, it is added to the context right away, and a different
     build or new errors trigger one extra, version-aware lookup
     (`SESSION_REQUERY`, on by default).
-- **Manifest signing key built in.** kb-sync ships the platform's public
+- **Manifest signing key built in.** knowledge-base-sync ships the platform's public
   Ed25519 key and verifies every snapshot with it — the anonymous first pull
   and registered weekly updates need nothing in `.env` beyond (optionally)
   `KNOWLEDGE_API_KEY`. `MANIFEST_VERIFY_KEY` stays as an override and accepts
   several comma-separated keys for a signing-key rotation.
-  (Since the 2026-10-19 security update kb-sync required the key in `.env`
+  (Since the 2026-10-19 security update knowledge-base-sync required the key in `.env`
   and refused to start without it, which broke the zero-setup first pull.)
 - **Tool Search on by default** (`ENABLE_TOOL_SEARCH`, Open WebUI ≥ 0.12):
   Open WebUI's large built-in tool definitions are loaded on demand instead of
@@ -102,6 +102,17 @@ against it for new options.
 
 ### Upgrade notes
 
+- **The knowledge agent was renamed** `kb-sync` → `knowledge-base-sync`. The
+  compose service and container are now `knowledge-base-sync` /
+  `chopchat-knowledge-base-sync`, the image is
+  `ghcr.io/justrtfm-ai/knowledge-base-sync-chopchat`, and the `.env` override
+  is `KNOWLEDGE_BASE_SYNC_IMAGE` (the old `KB_SYNC_IMAGE` is ignored). The
+  agent state volume is now `knowledge_base_sync_state`; the old
+  `kb_sync_state` is left untouched and a new, empty volume starts, so the
+  agent re-downloads the current snapshot once. `upgrade.sh` now runs
+  `docker compose up -d --remove-orphans`, which retires the old `kb-sync`
+  container — if you update by hand, pass `--remove-orphans` (or
+  `docker rm -f chopchat-kb-sync`) so two agents never sync at once.
 - **Open WebUI migrates its database** in `v0.12.0` and `v0.12.1`; a migrated
   database does not open on `v0.11.x`. `upgrade.sh` backs up the default
   SQLite database; on the studio profile take the Postgres dump it asks for.
@@ -124,13 +135,13 @@ against it for new options.
   serving) and logs the exact update command. Previously: an old stack
   applied snapshots it could not fully use.
 - **"Update available" signal.** The manifest's `stack_release` pointer is
-  logged once per cycle, and `GET /healthz` on the kb-sync container now
+  logged once per cycle, and `GET /healthz` on the knowledge-base-sync container now
   reports `agent_version` + `stack_update`. Informational only — nothing
   ever auto-updates.
 - **`scripts/upgrade.sh`** — the supported update flow: `.env` preflight
   (`docker compose config -q`), studio-profile backup reminder,
   `git pull --ff-only`, image pull, rollout, post-checks (gateway `/health`,
-  kb-sync logs). `--dry-run` shows the plan.
+  knowledge-base-sync logs). `--dry-run` shows the plan.
 - **`docs/upgrades.md`** — versioning policy, compatibility matrix,
   breaking-change handling, rollback.
 - The gateway reports its own version (`GATEWAY_VERSION` → `/health` +
@@ -139,13 +150,13 @@ against it for new options.
 
 ### Changed
 
-- kb-sync default pin `v0.2` → **`v0.3`** (the gate needs the new agent).
+- knowledge-base-sync default pin `v0.2` → **`v0.3`** (the gate needs the new agent).
 - The OWUI filter is served with the gateway version alongside the filter
   version (one artifact, same as before).
 
 ### Upgrade notes
 
-- Nothing to migrate. Run `./scripts/upgrade.sh`; kb-sync restarts on the
+- Nothing to migrate. Run `./scripts/upgrade.sh`; knowledge-base-sync restarts on the
   v0.3 image. If your pinned `GATEWAY_IMAGE` is older than the current
   release, set `GATEWAY_VERSION` in `.env` to the tag you actually run, so
   the version reports are honest.
@@ -169,5 +180,5 @@ against it for new options.
 ### Added
 
 - Initial stack: Open WebUI + Qdrant + CPU Ollama (embeddings) + the
-  kb-sync agent that pulls, verifies (Ed25519) and atomically installs
+  knowledge-base-sync agent that pulls, verifies (Ed25519) and atomically installs
   knowledge snapshots.

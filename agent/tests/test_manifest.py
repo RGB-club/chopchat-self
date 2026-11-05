@@ -1,6 +1,6 @@
 import pytest
 
-from kb_sync.manifest import ManifestError, fetch_manifest, parse_manifest
+from knowledge_base_sync.manifest import ManifestError, fetch_manifest, parse_manifest
 
 from conftest import make_manifest_raw
 

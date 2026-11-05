@@ -1,4 +1,4 @@
-# kb-sync agent
+# knowledge-base-sync agent
 
 Self-host side synchroniser: pulls signed Qdrant collection snapshots from the
 knowledge API, installs them into the local Qdrant via atomic alias swaps,
@@ -8,7 +8,7 @@ retrieval filter current.
 Runs in two modes: **registered** (an API key in .env — pulls on every cycle,
 weekly by default) and **anonymous bootstrap** (no key — pulls exactly once
 per process run so the first install works without registration, then idles;
-`docker compose restart kb-sync` is the manual update check).
+`docker compose restart knowledge-base-sync` is the manual update check).
 
 ## The filter comes from the gateway
 
@@ -40,7 +40,7 @@ Handled by `.github/workflows/publish-agent.yml` (tests → GHCR `v0.3` tag on
 main, `latest` on releases). Manual build:
 
 ```bash
-docker build -t ghcr.io/justrtfm-ai/kb-sync-chopchat:v0.3 .
+docker build -t ghcr.io/justrtfm-ai/knowledge-base-sync-chopchat:v0.3 .
 ```
 
 ## Configuration (environment)
@@ -66,5 +66,5 @@ docker build -t ghcr.io/justrtfm-ai/kb-sync-chopchat:v0.3 .
 
 ## Manifest contract
 
-See `src/kb_sync/manifest.py`. Publisher side (Ed25519 keypair, signing,
+See `src/knowledge_base_sync/manifest.py`. Publisher side (Ed25519 keypair, signing,
 bucket upload) lives in the private infra repo.

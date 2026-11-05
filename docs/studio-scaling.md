@@ -54,7 +54,7 @@ With Postgres + Redis in place you can scale OWUI horizontally:
   `.env`); if you enable OAuth, `OAUTH_SESSION_TOKEN_ENCRYPTION_KEY` must match
   across replicas too.
 
-The `kb-sync` agent does not need changes: it talks to the same local Qdrant,
+The `knowledge-base-sync` agent does not need changes: it talks to the same local Qdrant,
 so every OWUI instance sees the same knowledge.
 
 ## Shared uploads
@@ -68,7 +68,7 @@ reads the same objects.
 
 ## Keep the vector store on Qdrant
 
-Do **not** move OWUI's vector store to `pgvector` for scaling. kb-sync, the
+Do **not** move OWUI's vector store to `pgvector` for scaling. knowledge-base-sync, the
 retrieval filter and the gateway all read the `qdrant` service directly, so
 changing `VECTOR_DB` away from `qdrant` breaks community retrieval. Qdrant is
 also what makes multi-instance safe here: OWUI's default ChromaDB is a local

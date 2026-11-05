@@ -3,7 +3,7 @@
 Self-hosting the chat is free, and the first knowledge snapshot downloads
 **without any account** (anonymous bootstrap). What registration unlocks:
 
-- **Automatic weekly updates** — the kb-sync agent checks by itself (in
+- **Automatic weekly updates** — the knowledge-base-sync agent checks by itself (in
   anonymous mode it pulls once per container start, so a restart is the manual
   "check for updates").
 - The **hosted Wizard** (`https://knowledge.chopchat.io/mcp` and the stdio
@@ -14,7 +14,7 @@ Self-hosting the chat is free, and the first knowledge snapshot downloads
 ## Anonymous bootstrap (no key)
 
 Works out of the box: leave `KNOWLEDGE_API_KEY` empty in `.env`. The agent
-pulls the current snapshot once, then idles; `docker compose restart kb-sync`
+pulls the current snapshot once, then idles; `docker compose restart knowledge-base-sync`
 manually re-checks for a newer snapshot. Anonymous pulls are rate-limited on
 the server **per IP per week** — fine for a first install plus occasional
 manual checks, deliberately too tight to sustain automatic polling. If you
@@ -65,7 +65,7 @@ you issue a new key.
 
 ## What the key IS for
 
-- Snapshot pulls (`kb-sync`) and the **Wizard** — the knowledge-only MCP for
+- Snapshot pulls (`knowledge-base-sync`) and the **Wizard** — the knowledge-only MCP for
   IDE agents. The hosted Wizard (`https://knowledge.chopchat.io/mcp`) and the
   [chopchat-wizard](https://github.com/justrtfm-ai/chopchat-wizard) stdio tool
   use the same account system and the same key; queries are metered per account.

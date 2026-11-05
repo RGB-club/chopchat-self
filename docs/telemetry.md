@@ -38,7 +38,7 @@ API.
 
 ## Where the agent's OWUI credentials fit
 
-`kb-sync` uses `WEBUI_ADMIN_EMAIL`/`WEBUI_ADMIN_PASSWORD` **locally** to
+`knowledge-base-sync` uses `WEBUI_ADMIN_EMAIL`/`WEBUI_ADMIN_PASSWORD` **locally** to
 install the retrieval filter (fetched from the local gateway) into your OWUI
 and to set its valves. These credentials never leave your machine: they are
 only used against `http://open-webui:8080` inside the compose network.

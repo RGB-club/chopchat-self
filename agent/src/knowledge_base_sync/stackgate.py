@@ -2,7 +2,7 @@
 
 The signed knowledge manifest may carry optional stack requirements:
 
-    "min_stack_version":   "0.3.0",   # lowest kb-sync allowed to apply this snapshot
+    "min_stack_version":   "0.3.0",   # lowest knowledge-base-sync allowed to apply this snapshot
     "min_gateway_version": "0.1.2",   # lowest knowledge-gateway image allowed
     "stack_release":       {"latest": "0.4.0", "url": "https://github.com/…/releases"}
 
@@ -78,7 +78,7 @@ def check_stack_compat(
     """Raise StackVersionError when this stack may not apply the snapshot."""
     if manifest.min_stack_version and is_outdated(agent_version, manifest.min_stack_version):
         raise StackVersionError(_upgrade_message(
-            "kb-sync", agent_version or "unknown",
+            "knowledge-base-sync", agent_version or "unknown",
             manifest.min_stack_version, manifest.release_url,
         ))
     if manifest.min_gateway_version:

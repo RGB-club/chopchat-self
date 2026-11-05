@@ -1,9 +1,9 @@
 import pytest
 import requests
 
-from kb_sync.stackgate import StackVersionError
-from kb_sync.sync import KnowledgeSynchronizer, SyncError
-from kb_sync.state import StateStore
+from knowledge_base_sync.stackgate import StackVersionError
+from knowledge_base_sync.sync import KnowledgeSynchronizer, SyncError
+from knowledge_base_sync.state import StateStore
 
 from conftest import (
     TEST_VERIFY_KEY,
@@ -32,7 +32,7 @@ def make_sync(tmp_path, config=None, qdrant=None, ollama=None, openwebui=None,
     )
     if monkeypatch is not None:
         monkeypatch.setattr(
-            "kb_sync.sync.fetch_manifest", lambda **kwargs: raw, raising=True,
+            "knowledge_base_sync.sync.fetch_manifest", lambda **kwargs: raw, raising=True,
         )
     return cfg, state, sync
 
@@ -41,7 +41,7 @@ def test_unsigned_manifest_is_refused(tmp_path, monkeypatch):
     raw = make_manifest_raw()
     del raw["signature"]
     cfg, state, sync = make_sync(tmp_path, raw=raw, monkeypatch=monkeypatch)
-    from kb_sync.manifest import ManifestError
+    from knowledge_base_sync.manifest import ManifestError
 
     with pytest.raises(ManifestError, match="unsigned"):
         sync.run_cycle()
@@ -51,7 +51,7 @@ def test_manifest_rollback_is_refused(tmp_path, monkeypatch):
     raw = make_manifest_raw()
     cfg, state, sync = make_sync(tmp_path, raw=raw, monkeypatch=monkeypatch)
     state.save(applied_version="2026-09-07T00:00:00Z")
-    from kb_sync.manifest import ManifestError
+    from knowledge_base_sync.manifest import ManifestError
 
     with pytest.raises(ManifestError, match="rollback"):
         sync.run_cycle()
@@ -87,7 +87,7 @@ def test_version_bump_prunes_old_physical(tmp_path, monkeypatch):
     sync.run_cycle()
 
     monkeypatch.setattr(
-        "kb_sync.sync.fetch_manifest",
+        "knowledge_base_sync.sync.fetch_manifest",
         lambda **kwargs: make_manifest_raw(make_manifest_payload(version="2026-09-13T04:00:00Z")),
         raising=True,
     )
@@ -120,7 +120,7 @@ def test_signed_manifest_bad_signature_refused(tmp_path, monkeypatch, keypair):
         tmp_path, raw=raw, verify_key=pub, monkeypatch=monkeypatch,
     )
 
-    from kb_sync.manifest import ManifestError
+    from knowledge_base_sync.manifest import ManifestError
 
     with pytest.raises(ManifestError, match="signature"):
         sync.run_cycle()
@@ -144,7 +144,7 @@ def test_platform_mismatch_refused(tmp_path, monkeypatch):
     raw = make_manifest_raw(make_manifest_payload(platform="vvvv"))
     cfg, state, sync = make_sync(tmp_path, raw=raw, monkeypatch=monkeypatch)
 
-    from kb_sync.manifest import ManifestError
+    from knowledge_base_sync.manifest import ManifestError
 
     with pytest.raises(ManifestError, match="platform"):
         sync.run_cycle()
@@ -249,7 +249,7 @@ def _gateway_get(monkeypatch, body, status=200, headers=None):
             seen["url"] = url
         return _FakeGatewayResponse(body, status, headers)
 
-    monkeypatch.setattr("kb_sync.sync.requests.get", get, raising=True)
+    monkeypatch.setattr("knowledge_base_sync.sync.requests.get", get, raising=True)
     return seen
 
 
@@ -293,7 +293,7 @@ def test_unreachable_gateway_keeps_the_installed_filter(tmp_path, monkeypatch):
     def boom(url, timeout=None):
         raise requests.ConnectionError("gateway down")
 
-    monkeypatch.setattr("kb_sync.sync.requests.get", boom, raising=True)
+    monkeypatch.setattr("knowledge_base_sync.sync.requests.get", boom, raising=True)
 
     sync.run_cycle()  # must not raise — the snapshot still applies
 
@@ -317,8 +317,8 @@ def test_agent_mode_uploads_verified_download(tmp_path, monkeypatch):
         ollama=FakeOllama(installed={"nomic-embed-text"}),
         openwebui=None,
     )
-    monkeypatch.setattr("kb_sync.sync.fetch_manifest", lambda **kwargs: raw, raising=True)
-    monkeypatch.setattr("kb_sync.sync.requests.get", _fake_stream_get(artifact), raising=True)
+    monkeypatch.setattr("knowledge_base_sync.sync.fetch_manifest", lambda **kwargs: raw, raising=True)
+    monkeypatch.setattr("knowledge_base_sync.sync.requests.get", _fake_stream_get(artifact), raising=True)
     monkeypatch.setenv("KNOWLEDGE_DOWNLOAD_HOSTS", "bucket.example")
 
     result = sync.run_cycle()
@@ -367,7 +367,7 @@ def test_old_gateway_version_blocks_apply(tmp_path, monkeypatch):
     raw = make_manifest_raw(make_manifest_payload(min_gateway_version="0.2.0"))
     cfg, state, sync = make_sync(tmp_path, raw=raw, monkeypatch=monkeypatch)
     monkeypatch.setattr(
-        "kb_sync.sync.GatewayFilterProvider.gateway_version",
+        "knowledge_base_sync.sync.GatewayFilterProvider.gateway_version",
         lambda self, platform: "0.1.0", raising=True,
     )
 
@@ -382,7 +382,7 @@ def test_unknown_gateway_version_does_not_block(tmp_path, monkeypatch):
     raw = make_manifest_raw(make_manifest_payload(min_gateway_version="0.2.0"))
     cfg, state, sync = make_sync(tmp_path, raw=raw, monkeypatch=monkeypatch)
     monkeypatch.setattr(
-        "kb_sync.sync.GatewayFilterProvider.gateway_version",
+        "knowledge_base_sync.sync.GatewayFilterProvider.gateway_version",
         lambda self, platform: None, raising=True,
     )
 
@@ -414,7 +414,7 @@ def test_platform_skills_come_from_the_gateway(tmp_path, monkeypatch):
             return _FakeGatewayResponse(skills)
         return _FakeGatewayResponse(FILTER_SOURCE)
 
-    monkeypatch.setattr("kb_sync.sync.requests.get", get, raising=True)
+    monkeypatch.setattr("knowledge_base_sync.sync.requests.get", get, raising=True)
     sync.run_cycle()
 
     assert owui.skills == {"platform": "td", "ids": ["td-x"]}
@@ -430,7 +430,7 @@ def test_gateway_without_skills_route_is_fine(tmp_path, monkeypatch):
             return _FakeGatewayResponse("not found", status=404)
         return _FakeGatewayResponse(FILTER_SOURCE)
 
-    monkeypatch.setattr("kb_sync.sync.requests.get", get, raising=True)
+    monkeypatch.setattr("knowledge_base_sync.sync.requests.get", get, raising=True)
     sync.run_cycle()
 
     assert owui.get_function("td_knowledge_attribution") is not None

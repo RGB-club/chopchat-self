@@ -1,4 +1,4 @@
-"""Shared fakes for kb-sync tests — no network, no Docker required."""
+"""Shared fakes for knowledge-base-sync tests — no network, no Docker required."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ import pytest
 
 from nacl.signing import SigningKey
 
-from kb_sync.config import Config
-from kb_sync.qdrant import QdrantError
+from knowledge_base_sync.config import Config
+from knowledge_base_sync.qdrant import QdrantError
 
 _TEST_SIGNING = SigningKey.generate()
 TEST_VERIFY_KEY = _TEST_SIGNING.verify_key.encode().hex()
@@ -172,7 +172,7 @@ def make_manifest_raw(payload=None, signature=None, **payload_overrides) -> dict
 
 
 def sign_payload(payload: dict, signing_key_hex: str) -> str:
-    from kb_sync.signing import canonical_payload_bytes
+    from knowledge_base_sync.signing import canonical_payload_bytes
     from nacl.signing import SigningKey
 
     key = SigningKey(bytes.fromhex(signing_key_hex))

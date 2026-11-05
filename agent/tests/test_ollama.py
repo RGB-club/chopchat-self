@@ -1,6 +1,6 @@
 import pytest
 
-from kb_sync.ollama import OllamaAdmin, OllamaError
+from knowledge_base_sync.ollama import OllamaAdmin, OllamaError
 
 
 class StubResponse:

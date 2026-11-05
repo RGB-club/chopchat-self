@@ -1,4 +1,4 @@
-from kb_sync.signing import canonical_payload_bytes, verify_manifest_signature
+from knowledge_base_sync.signing import canonical_payload_bytes, verify_manifest_signature
 
 from conftest import make_manifest_payload, sign_payload
 
@@ -44,7 +44,7 @@ def test_garbage_signature_fails(keypair):
 def test_any_key_of_a_rotation_list_verifies():
     from nacl.signing import SigningKey
 
-    from kb_sync.signing import verify_with_any_key
+    from knowledge_base_sync.signing import verify_with_any_key
 
     old, new = SigningKey.generate(), SigningKey.generate()
     payload = {"version": "2026-10-24T00:00:00Z"}

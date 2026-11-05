@@ -4,7 +4,7 @@ Three separate things update in this stack, and only one of them is automatic:
 
 | Channel | How it arrives | Automatic? |
 |---|---|---|
-| **Knowledge data** (forum snapshots) | kb-sync pulls a *signed* snapshot weekly into a **new** Qdrant collection, then atomically re-points the alias. Chat keeps serving the previous snapshot during the swap. | Yes (registered mode) |
+| **Knowledge data** (forum snapshots) | knowledge-base-sync pulls a *signed* snapshot weekly into a **new** Qdrant collection, then atomically re-points the alias. Chat keeps serving the previous snapshot during the swap. | Yes (registered mode) |
 | **Stack releases** (compose pins, image tags, this repo) | Git tag + this changelog. You apply it: `git pull && ./scripts/upgrade.sh`. | No — on purpose |
 | **Open WebUI upstream** | We bump the `OPENWEBUI_VERSION` pin in `compose.yaml` only after testing the release against this stack. You can opt ahead yourself. | No |
 
@@ -19,7 +19,7 @@ Every stack release declares what it was tested against. Current release
 
 | Component | Pinned in | Version | Notes |
 |---|---|---|---|
-| kb-sync (agent) | `.env` / `compose.yaml` | `v0.3.3` | enforces the manifest's stack floors |
+| knowledge-base-sync (agent) | `.env` / `compose.yaml` | `v0.3.3` | enforces the manifest's stack floors |
 | knowledge-gateway | `.env` / `compose.yaml` | `v0.1.x` | serves the OWUI filter + `X-Gateway-Version` |
 | rerank-service | `.env` / `compose.yaml` | `v0.1.x` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
 | open-webui | `.env` (`OPENWEBUI_VERSION`) | `v0.12.3` | **tested** tag; expected range `v0.12.x` |
@@ -31,8 +31,8 @@ Every stack release declares what it was tested against. Current release
 ### The stack floors (how we protect you from a bad exchange)
 
 When we must ship a breaking change, the published knowledge manifest gains
-**floors** — `min_stack_version` (kb-sync) and `min_gateway_version`
-(gateway). kb-sync compares them against its own version and the gateway's
+**floors** — `min_stack_version` (knowledge-base-sync) and `min_gateway_version`
+(gateway). knowledge-base-sync compares them against its own version and the gateway's
 `X-Gateway-Version` header **before** applying a new snapshot:
 
 - too old → the cycle refuses, logs the exact update command, and the
@@ -60,9 +60,12 @@ identically.
    the Postgres/Qdrant volumes (OWUI majors run their own migrations).
 3. **Repo pull** — `git pull --ff-only`. The pins in `compose.yaml`/`.env`
    *are* the release; images follow.
-4. **`docker compose pull` + `up -d`** — only changed containers recreated;
-   volumes (Qdrant, OWUI data, kb-sync state, attribution ledger) persist.
-5. **Post-checks** — gateway `http://127.0.0.1:8001/health` and the kb-sync
+4. **`docker compose pull` + `up -d --remove-orphans`** — only changed
+   containers recreated, and containers for renamed or removed services
+   (e.g. `kb-sync` → `knowledge-base-sync` in 0.4.0) are retired; volumes
+   (Qdrant, OWUI data, knowledge-base-sync state, attribution ledger) persist,
+   though a *renamed* volume starts empty.
+5. **Post-checks** — gateway `http://127.0.0.1:8001/health` and the knowledge-base-sync
    log tail (version, last cycle result, any stack-update hint).
 
 `--dry-run` shows the plan without changing anything. `--no-pull` applies when
@@ -74,7 +77,7 @@ Handled in the changelog and *never* silently:
 
 - **New required `.env` variables** — fail fast (`compose.yaml` uses `:?`),
   called out under **Upgrade notes**, visible against `.env.example`.
-- **Embedding model change** — kb-sync refuses mismatched snapshots by design;
+- **Embedding model change** — knowledge-base-sync refuses mismatched snapshots by design;
   a release that changes models says so and explains the rebuild.
 - **New/renamed services** (a new compose service, a renamed volume) —
   changelog migration note; volumes are never reused under a new meaning.
@@ -102,19 +105,19 @@ git checkout <previous tag>   # e.g. v0.2.0
 
 - The **stack** rolls back with the tag (compose pins + images).
 - **Knowledge data does not roll back**: Qdrant collections are immutable per
-  version and kb-sync never re-applies an older version. After a rollback the
+  version and knowledge-base-sync never re-applies an older version. After a rollback the
   alias keeps pointing at the newest snapshot that was applied.
 - If a *new* snapshot was the problem, wait for the fix release — the floors
   prevent old stacks from applying snapshots they can't use, not the reverse.
 
 ## Knowing an update exists
 
-kb-sync logs `stack update available: this stack runs kb-sync X, latest is Y`
+knowledge-base-sync logs `stack update available: this stack runs knowledge-base-sync X, latest is Y`
 once per cycle (weekly cadence — no nagging), and its health endpoint reports
 the same:
 
 ```bash
-docker compose exec kb-sync python - <<'PY'
+docker compose exec knowledge-base-sync python - <<'PY'
 import json, urllib.request
 print(json.load(urllib.request.urlopen("http://localhost:8080/healthz")))
 # {"status": "up_to_date", "agent_version": "0.3.3",

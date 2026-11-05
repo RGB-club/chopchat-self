@@ -1,6 +1,6 @@
 import pytest
 
-from kb_sync.qdrant import QdrantAdmin, QdrantError
+from knowledge_base_sync.qdrant import QdrantAdmin, QdrantError
 
 
 class StubResponse:

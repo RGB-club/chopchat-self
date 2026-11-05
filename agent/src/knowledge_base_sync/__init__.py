@@ -1,4 +1,4 @@
-"""kb-sync — self-host knowledge snapshot synchroniser.
+"""knowledge-base-sync — self-host knowledge snapshot synchroniser.
 
 Pulls signed Qdrant collection snapshots from the justrtfm knowledge API and
 installs them into the local Qdrant instance via atomic alias swaps, keeps the

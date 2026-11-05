@@ -1,6 +1,6 @@
 import pytest
 
-from kb_sync.openwebui import OpenWebUIAdmin, OpenWebUIError
+from knowledge_base_sync.openwebui import OpenWebUIAdmin, OpenWebUIError
 
 
 class StubResponse:

@@ -8,15 +8,15 @@ The whole system is **free** — the stack, the Qdrant snapshot updates, the
 Wizard in your IDE. The **first knowledge download works without any account**:
 `docker compose up -d` and the stack pulls the current snapshot anonymously.
 Registration is only what makes the knowledge **update itself**: with a free
-account key (`nak_td_…`) the kb-sync agent checks every week on its own.
+account key (`nak_td_…`) the knowledge-base-sync agent checks every week on its own.
 It also meters the pulls and lets us rate-limit and revoke abuse — without a
-key you re-check manually (restart the kb-sync container).
+key you re-check manually (restart the knowledge-base-sync container).
 
 ```
 ┌────────────────────────────────────────────────────────────────────┐
 │  your machine (docker compose)                                     │
 │                                                                    │
-│  open-webui ◄── chat + RAG          kb-sync ──► pulls signed       │
+│  open-webui ◄── chat + RAG          knowledge-base-sync ──► pulls signed       │
 │      │  ▲                           │            snapshots on a    │
 │      ▼  │                           ▼            schedule          │
 │   knowledge-gateway ◄── hybrid search,       knowledge API ──────┐ │
@@ -33,7 +33,7 @@ key you re-check manually (restart the kb-sync container).
 `ollama` (embedding only — query vectors must match the snapshot's vectors),
 the **knowledge gateway** (the same image the hosted service runs: hybrid
 retrieval + reranking + the requery decision + the Contributors chip) with its
-local rerank service, and the `kb-sync` agent that downloads, verifies and
+local rerank service, and the `knowledge-base-sync` agent that downloads, verifies and
 installs knowledge snapshots with zero downtime (atomic alias swap).
 
 **What doesn't run locally:** scrapers, the RAG pipeline, the hosted
@@ -56,14 +56,14 @@ Contributors chip is the only credit self-host produces.
    stack: retrieval already runs through them, exactly like the hosted chat.
 2. **Sign in** — open http://localhost:3100 with `WEBUI_ADMIN_EMAIL` /
    `WEBUI_ADMIN_PASSWORD`. Open WebUI creates that admin on first start, and
-   kb-sync uses the same login to install the retrieval filter (and the
+   knowledge-base-sync uses the same login to install the retrieval filter (and the
    platform skills) — that is why the password lives in `.env`. Signups stay
    disabled.
-3. **Wait for the first sync** — `docker compose logs -f kb-sync`. The first
+3. **Wait for the first sync** — `docker compose logs -f knowledge-base-sync`. The first
    cycle downloads the full knowledge snapshot and may take a while depending
-   on its size. The `kb-sync` health endpoint stays at `/healthz` inside the
+   on its size. The `knowledge-base-sync` health endpoint stays at `/healthz` inside the
    compose network. In the same cycle the agent installs the retrieval filter
-   from the gateway (`docker compose logs kb-sync | grep "owui: filter"`).
+   from the gateway (`docker compose logs knowledge-base-sync | grep "owui: filter"`).
 4. **Ask a question** — just chat. The retrieval filter runs on every turn
    through the local gateway (hybrid search + rerank + the requery decision),
    and the "Contributors (N)" chip appears next to OWUI's own sources.
@@ -160,7 +160,7 @@ instead is in `remote-relay-design.md` §3.
 | [docs/studio-scaling.md](docs/studio-scaling.md) | Postgres/Redis profile, multi-instance, SQLite→Postgres upgrade |
 | [docs/upgrades.md](docs/upgrades.md) | How updates arrive, version pins, compatibility, rollback |
 | [docs/theme.md](docs/theme.md) | Chat colors, using your own stylesheet |
-| [agent/](agent/) | kb-sync agent source, tests, image build |
+| [agent/](agent/) | knowledge-base-sync agent source, tests, image build |
 
 ## Updates
 
@@ -173,7 +173,7 @@ git pull --ff-only
 ```
 
 Current release **v0.4.0** — tested against Open WebUI **v0.12.3** (expected
-range `v0.12.x`), knowledge-gateway `v0.1.x`, kb-sync `v0.3.3`. Image pins
+range `v0.12.x`), knowledge-gateway `v0.1.x`, knowledge-base-sync `v0.3.3`. Image pins
 live in `.env` and are bumped by release; Open WebUI in particular is pinned,
 never `:latest`. Setting `OPENWEBUI_VERSION` to a newer tag opts ahead of the
 tested stack (you're the tester then). The published snapshots can carry
@@ -204,7 +204,7 @@ editor assistant.
   the gateway is open while it has no API keys.
 - **Self-hosted** — the gateway is part of the default stack, so
   `http://127.0.0.1:8001/mcp` is already there. It serves the snapshots your
-  `kb-sync` agent pulled: no hosted access at query time, and nothing metered
+  `knowledge-base-sync` agent pulled: no hosted access at query time, and nothing metered
   (a self-host stack has no website bridge). Stop the service and set
   `KNOWLEDGE_RERANK_PROVIDER=none` if you need a smaller footprint.
 
@@ -218,7 +218,7 @@ On start and then once per interval (default: weekly — registered mode only):
 1. Fetches the **signed manifest** (version, sha256, embedding model) from the
    knowledge API — anonymously in bootstrap mode, with your key in registered
    mode. The Ed25519 signature is always verified, with the platform key
-   built into kb-sync — nothing to configure.
+   built into knowledge-base-sync — nothing to configure.
 2. If there is a new version: restores the snapshot into a *new* physical
    Qdrant collection, then atomically re-points the alias
    (e.g. `td_knowledge` → `td_knowledge_v2026-09-06…`). Your chat keeps
@@ -237,7 +237,7 @@ On start and then once per interval (default: weekly — registered mode only):
    filter's `KNOWLEDGE_GATEWAY_URL` valve at the local gateway.
 
 In **bootstrap mode** (no key in `.env`) the agent stops after one successful
-pull and idles — `docker compose restart kb-sync` re-checks for a new
+pull and idles — `docker compose restart knowledge-base-sync` re-checks for a new
 snapshot. In **registered mode** it keeps checking on the weekly interval.
 
 Failure behaviour: if the API is unreachable, the key expired, or a download

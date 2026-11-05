@@ -1,6 +1,6 @@
 import pytest
 
-from kb_sync.config import ConfigError, load_config
+from knowledge_base_sync.config import ConfigError, load_config
 
 from conftest import TEST_VERIFY_KEY, make_config
 
@@ -67,7 +67,7 @@ def test_default_embedding_model(tmp_path):
 
 # ── Manifest key: built in, so self-hosting needs no setup ──────────────────
 
-from kb_sync.config import BUILTIN_MANIFEST_VERIFY_KEYS  # noqa: E402
+from knowledge_base_sync.config import BUILTIN_MANIFEST_VERIFY_KEYS  # noqa: E402
 
 
 @pytest.mark.parametrize("platform", ["td", "vvvv"])

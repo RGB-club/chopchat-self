@@ -1,7 +1,7 @@
 # ── ChopChat self-host stack ─────────────────────────────────────────────────
 #
 # Default profile (single user / small studio):
-#   open-webui (SQLite) + qdrant + ollama (embedding only) + kb-sync
+#   open-webui (SQLite) + qdrant + ollama (embedding only) + knowledge-base-sync
 #   + knowledge-gateway + rerank   ← the same retrieval stack the hosted
 #                                     service runs: hybrid search, reranking,
 #                                     requery decisions and the Contributors
@@ -97,7 +97,7 @@ services:
         condition: service_started
       ollama-init:
         condition: service_completed_successfully
-      kb-sync:
+      knowledge-base-sync:
         condition: service_started
     networks:
       - stack
@@ -128,7 +128,7 @@ services:
   # The RAG embedding model must exist inside the ollama container before the
   # first question or the first snapshot install. This one-shot sidecar waits
   # for the ollama server, pulls the model (a no-op when already present) and
-  # exits; open-webui + kb-sync start once it is done.
+  # exits; open-webui + knowledge-base-sync start once it is done.
   ollama-init:
     image: ollama/ollama:${OLLAMA_VERSION:-0.12.6}   # same image = has the CLI
     container_name: chopchat-ollama-init
@@ -153,20 +153,20 @@ services:
     networks:
       - stack
 
-  # ── kb-sync (pulls knowledge snapshots, installs OWUI filter) ──────────────
+  # ── knowledge-base-sync (pulls knowledge snapshots, installs OWUI filter) ──────────────
   # Without KNOWLEDGE_API_KEY the agent runs in anonymous bootstrap mode:
   # it pulls the current snapshot once (works without an account) and then
   # idles — automatic weekly updates need a key (register at the website),
-  # manual update = `docker compose restart kb-sync`.
+  # manual update = `docker compose restart knowledge-base-sync`.
   #
   # The OWUI retrieval filter is installed FROM the gateway — the exact filter
   # that gateway was built against, no vendored copy to drift. It then points
   # the filter's KNOWLEDGE_GATEWAY_URL valve at the local gateway and turns the requery
   # decision on, which is also what keeps a hosted-style "skip this turn"
   # behaviour (and its budget savings) working here.
-  kb-sync:
-    image: ${KB_SYNC_IMAGE:-ghcr.io/justrtfm-ai/kb-sync-chopchat:v0.3}
-    container_name: chopchat-kb-sync
+  knowledge-base-sync:
+    image: ${KNOWLEDGE_BASE_SYNC_IMAGE:-ghcr.io/justrtfm-ai/knowledge-base-sync-chopchat:v0.3}
+    container_name: chopchat-knowledge-base-sync
     restart: unless-stopped
     environment:
       PLATFORM:                 "td"
@@ -189,7 +189,7 @@ services:
       # ── OWUI filter: installed from the gateway that serves retrieval ────
       KNOWLEDGE_GATEWAY_URL:    "http://knowledge-gateway:8001"
     volumes:
-      - kb_sync_state:/data
+      - knowledge_base_sync_state:/data
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8080/healthz')\""]
       interval: 60s
@@ -215,7 +215,7 @@ services:
   #   /v1/query          every knowledge read (OWUI chat, MCP, REST)
   #   /v1/requery        the multi-turn decision ("can I skip this turn?")
   #   /v1/filters        the matching OWUI filter, served by this gateway —
-  #                      kb-sync installs exactly this version, so the filter
+  #                      knowledge-base-sync installs exactly this version, so the filter
   #                      and gateway can never disagree
   #   /mcp               streamable-HTTP MCP endpoint (search_community_knowledge)
   #
@@ -235,7 +235,7 @@ services:
       KNOWLEDGE_ALLOW_ANONYMOUS:   "${KNOWLEDGE_ALLOW_ANONYMOUS:-1}"
       KNOWLEDGE_ANONYMOUS_DAILY_QUOTA: "${KNOWLEDGE_ANONYMOUS_DAILY_QUOTA:-0}"
       # Optional: this image's version string — reported by /health and the
-      # X-Gateway-Version header, where kb-sync reads it to enforce the
+      # X-Gateway-Version header, where knowledge-base-sync reads it to enforce the
       # manifest's min_gateway_version floor. Empty → "dev" (gateway default).
       GATEWAY_VERSION:             "${GATEWAY_VERSION:-}"
       # Attribution writes here and NEVER leaves the box: this image carries
@@ -352,7 +352,7 @@ volumes:
   qdrant_data:    # vector index — rebuildable from snapshots
   ollama_data:    # embedding model cache
   owui_data:      # OWUI SQLite (default) / uploads
-  kb_sync_state:  # agent state (applied version, last check)
+  knowledge_base_sync_state:  # agent state (applied version, last check)
   hf_cache:       # rerank service model weights
   gateway_state:  # local attribution ledger (sqlite) — never leaves the box
   postgres_data:  # studio profile: OWUI primary DB

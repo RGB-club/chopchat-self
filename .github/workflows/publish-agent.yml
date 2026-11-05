@@ -1,4 +1,4 @@
-name: publish kb-sync image
+name: publish knowledge-base-sync image
 
 on:
   push:
@@ -43,7 +43,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/kb-sync-chopchat
+          images: ghcr.io/${{ github.repository_owner }}/knowledge-base-sync-chopchat
           tags: |
             type=raw,value=v0.3,enable=${{ github.event_name == 'release' || github.ref == 'refs/heads/main' }}
             type=raw,value=latest,enable=${{ github.event_name == 'release' }}

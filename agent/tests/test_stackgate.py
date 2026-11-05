@@ -1,8 +1,8 @@
 import pytest
 
-from kb_sync import __version__
-from kb_sync.manifest import ManifestError, parse_manifest
-from kb_sync.stackgate import (
+from knowledge_base_sync import __version__
+from knowledge_base_sync.manifest import ManifestError, parse_manifest
+from knowledge_base_sync.stackgate import (
     StackVersionError,
     check_stack_compat,
     is_outdated,
@@ -81,7 +81,7 @@ def test_unknown_gateway_version_does_not_block():
 
 def test_agent_min_blocks_even_with_new_gateway():
     m = manifest_with(min_stack_version="0.4.0", min_gateway_version="0.1.0")
-    with pytest.raises(StackVersionError, match="kb-sync"):
+    with pytest.raises(StackVersionError, match="knowledge-base-sync"):
         check_stack_compat(agent_version="0.3.0", gateway_version="9.9.9", manifest=m)
 
 

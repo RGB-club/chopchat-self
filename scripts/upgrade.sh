@@ -8,10 +8,11 @@
 #      to back up Postgres/Qdrant first (studio profile)
 #   3. git pull --ff-only the repo (compose pins + docs move in lockstep)
 #   4. docker compose pull (new image versions)
-#   5. docker compose up -d (only changed containers are recreated)
-#   6. post-checks: gateway /health, kb-sync logs
+#   5. docker compose up -d --remove-orphans (changed containers recreated;
+#      containers from renamed/removed services retired)
+#   6. post-checks: gateway /health, knowledge-base-sync logs
 #
-# Knowledge DATA is not touched here: kb-sync updates snapshots by itself
+# Knowledge DATA is not touched here: knowledge-base-sync updates snapshots by itself
 # (weekly, signed, atomic alias swap).
 #
 # Usage:   ./scripts/upgrade.sh            # interactive update
@@ -118,7 +119,7 @@ if [ "$DRY_RUN" = "1" ]; then
 fi
 
 say "rolling out"
-docker compose up -d
+docker compose up -d --remove-orphans
 
 # ── 6. post-checks ────────────────────────────────────────────────────────────
 say "post-checks"
@@ -130,9 +131,9 @@ else
   warn "curl not found — check http://127.0.0.1:${GATEWAY_PORT}/health manually"
 fi
 echo
-echo "kb-sync (version + last cycle):"
-docker compose logs --tail=15 kb-sync 2>/dev/null | grep -E "kb-sync [0-9]|cycle result|stack update|ERROR" || \
-  docker compose logs --tail=15 kb-sync
+echo "knowledge-base-sync (version + last cycle):"
+docker compose logs --tail=15 knowledge-base-sync 2>/dev/null | grep -E "knowledge-base-sync [0-9]|cycle result|stack update|ERROR" || \
+  docker compose logs --tail=15 knowledge-base-sync
 
 say "done"
 echo "Rollback if something is wrong:"

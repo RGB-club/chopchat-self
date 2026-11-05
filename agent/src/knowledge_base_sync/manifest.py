@@ -14,7 +14,7 @@ Manifest shape (produced by the justrtfm publisher, relayed by the website):
         "embedding_dim": 768,
         "vector_distance": "Cosine",
         "created_at": "2026-09-06T04:05:00Z",
-        "min_stack_version": "0.3.0",   # optional: lowest kb-sync that may apply
+        "min_stack_version": "0.3.0",   # optional: lowest knowledge-base-sync that may apply
         "min_gateway_version": "0.1.2", # optional: lowest gateway image allowed
         "stack_release": {"latest": "0.4.0", "url": "https://…/releases"}
       },

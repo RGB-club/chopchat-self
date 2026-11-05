@@ -1,4 +1,4 @@
-"""Entrypoint: python -m kb_sync"""
+"""Entrypoint: python -m knowledge_base_sync"""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
 )
-logger = logging.getLogger("kb_sync")
+logger = logging.getLogger("knowledge_base_sync")
 
 # Retry policy for a failed cycle: quick backoff so first-run failures
 # (services still booting) don't wait a full interval. After MAX_QUICK_RETRIES
@@ -32,7 +32,7 @@ MAX_QUICK_RETRIES = len(QUICK_DELAYS)
 
 # Bootstrap mode (no KNOWLEDGE_API_KEY): after the one anonymous pull the
 # agent idles — updates must be registered for (key in .env) or come as a
-# manual `docker compose restart kb-sync`, which runs exactly one check.
+# manual `docker compose restart knowledge-base-sync`, which runs exactly one check.
 BOOTSTRAP_IDLE_SECONDS = 86400
 BOOTSTRAP_REMINDER_SECONDS = 86400  # re-log the registration hint once a day
 
@@ -67,7 +67,7 @@ def next_delay(consecutive_failures: int, cfg: Config, idle: bool = False) -> fl
 
 
 def main() -> int:
-    logger.info("kb-sync %s starting", __version__)
+    logger.info("knowledge-base-sync %s starting", __version__)
     try:
         cfg = load_config()
     except ConfigError as exc:
@@ -122,7 +122,7 @@ def main() -> int:
                 logger.info("cycle result: %s %s", result.status, result.detail)
                 logger.info(
                     "bootstrap complete — knowledge base is current (version %s). "
-                    "%s Manual update check: docker compose restart kb-sync",
+                    "%s Manual update check: docker compose restart knowledge-base-sync",
                     state.applied_version, cfg.no_key_hint,
                 )
             except (ManifestFetchError, ManifestError, SyncError) as exc:
@@ -162,7 +162,7 @@ def main() -> int:
             time.sleep(1)
 
     health.stop()
-    logger.info("kb-sync stopped")
+    logger.info("knowledge-base-sync stopped")
     return 0
 
 
