@@ -19,3 +19,11 @@ work/
 owui-webui-*.db
 pg-backup-*.sql
 qdrant-backup-*.tar.gz
+
+# secrets: never commit
+.env.*
+!.env*.example
+*.pem
+*.key
+*.p12
+*.pfx

@@ -22,7 +22,7 @@ Every stack release declares what it was tested against. Current release
 | knowledge-base-sync (agent) | `.env` / `compose.yaml` | `v0.3.3` | enforces the manifest's stack floors |
 | knowledge-gateway | `.env` / `compose.yaml` | `v0.1.x` | serves the OWUI filter + `X-Gateway-Version` |
 | rerank-service | `.env` / `compose.yaml` | `v0.1.x` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
-| open-webui | `.env` (`OPENWEBUI_VERSION`) | `v0.12.3` | **tested** tag; expected range `v0.12.x` |
+| open-webui | `.env` (`OPENWEBUI_VERSION`) | `v0.13.3` | **tested** tag; expected range `v0.13.x` |
 | qdrant | `.env` | `v1.19.0` | |
 | ollama | `.env` | `0.12.6` | embeddings only — its model must match the snapshots |
 | postgres (studio) | `compose.yaml` | `16.10-alpine` | |
@@ -93,7 +93,7 @@ release pins runs a stack we have not tested — you become the tester. Do it
 deliberately, check the release notes, and pin back if misbehaves:
 
 ```env
-OPENWEBUI_VERSION=v0.13.0
+OPENWEBUI_VERSION=v0.14.0
 ```
 
 ## Rolling back

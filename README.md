@@ -93,7 +93,7 @@ LM Studio, and keep that port closed to your LAN in the firewall.
 
 **GPU.** Local chat models use the GPU through whatever serves them (Ollama,
 LM Studio …), so this stack needs nothing extra for that. Open WebUI's `-cuda`
-image (`OPENWEBUI_VERSION=v0.12.3-cuda` in `.env`) only speeds up Open WebUI's
+image (`OPENWEBUI_VERSION=v0.13.3-cuda` in `.env`) only speeds up Open WebUI's
 own voice input (Whisper speech-to-text). Embeddings and reranking run in
 other containers either way. The image is several GB larger and needs an
 NVIDIA GPU with the NVIDIA Container Toolkit (Linux/WSL), plus a
@@ -172,8 +172,8 @@ git pull --ff-only
 ./scripts/upgrade.sh      # preflight → pull → up -d → post-checks
 ```
 
-Current release **v0.4.0** — tested against Open WebUI **v0.12.3** (expected
-range `v0.12.x`), knowledge-gateway `v0.1.x`, knowledge-base-sync `v0.3.3`. Image pins
+Current release **v0.4.0** — tested against Open WebUI **v0.13.3** (expected
+range `v0.13.x`), knowledge-gateway `v0.1.x`, knowledge-base-sync `v0.3.3`. Image pins
 live in `.env` and are bumped by release; Open WebUI in particular is pinned,
 never `:latest`. Setting `OPENWEBUI_VERSION` to a newer tag opts ahead of the
 tested stack (you're the tester then). The published snapshots can carry

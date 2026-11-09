@@ -1,0 +1,7 @@
+# gitleaks configuration for chopchat-self.
+# Uses the default ruleset. Add narrow [[allowlists]] entries here for
+# confirmed false positives (see platform-website/.gitleaks.toml for the format).
+title = "chopchat-self gitleaks config"
+
+[extend]
+useDefault = true

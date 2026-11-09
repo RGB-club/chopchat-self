@@ -22,10 +22,15 @@ against it for new options.
 
 ### Changed
 
-- **Open WebUI `v0.11.3` → `v0.12.3`** (tested pin; expected range `v0.12.x`).
-  Brings two-factor sign-in, nested groups, shared chats with replies,
-  per-model controls (e.g. reasoning effort), skills with files and version
-  history for models, functions and prompts. Full upstream notes:
+- **Open WebUI `v0.11.3` → `v0.13.3`** (tested pin; expected range `v0.13.x`).
+  Brings two-factor sign-in and shared chats with replies (0.12), tabs and
+  terminals, MCP Apps, comments and a notification inbox, agents/automations
+  (0.13), and the security fixes released across 0.12.4/0.12.5/0.13.0/0.13.1.
+  The database migrates on first start and **does not downgrade**: take the
+  `scripts/upgrade.sh` backup (or `pg_dump` on the studio profile) before
+  updating, and never run two Open WebUI versions against one database. OWUI's
+  own RAG top-k is pinned to the pre-0.13 value (3) in `compose.yaml`;
+  community retrieval is unaffected. Full upstream notes:
   <https://github.com/open-webui/open-webui/releases>.
 - **knowledge-base-sync `0.3.1`** (same `v0.3` image tag):
   - the retrieval filter is now switched **on** after install. Open WebUI
@@ -113,14 +118,15 @@ against it for new options.
   `docker compose up -d --remove-orphans`, which retires the old `kb-sync`
   container — if you update by hand, pass `--remove-orphans` (or
   `docker rm -f chopchat-kb-sync`) so two agents never sync at once.
-- **Open WebUI migrates its database** in `v0.12.0` and `v0.12.1`; a migrated
-  database does not open on `v0.11.x`. `upgrade.sh` backs up the default
-  SQLite database; on the studio profile take the Postgres dump it asks for.
-  Rolling back means restoring that backup together with the old pin.
+- **Open WebUI migrates its database** in `v0.12.0`, `v0.12.1`, `v0.12.4`,
+  `v0.12.5`, `v0.13.0` and `v0.13.1`; a migrated database does not open on an
+  older version. `upgrade.sh` backs up the default SQLite database; on the
+  studio profile take the Postgres dump it asks for. Rolling back means
+  restoring that backup together with the old pin.
 - **Studio profile with several OWUI replicas**: update all of them at once —
   Open WebUI does not support rolling updates across this schema change.
 - Nothing to change in `.env` unless you pinned `OPENWEBUI_VERSION` yourself;
-  then set it to `v0.12.3`.
+  then set it to `v0.13.3`.
 - Optional, new in Open WebUI: `ENABLE_VALVE_ENCRYPTION=true` stores filter
   valves (including the knowledge API key) encrypted with `WEBUI_SECRET_KEY` —
   keep that key stable afterwards, a new key cannot decrypt the old valves.

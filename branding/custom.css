@@ -1,5 +1,5 @@
 /*
- * ChopChat theme for Open WebUI (tested against v0.12.3).
+ * ChopChat theme for Open WebUI (tested against v0.13.3).
  *
  * OWUI loads /static/custom.css before its own bundle. Everything here is
  * unlayered, so it wins over Tailwind's layered theme/utilities without

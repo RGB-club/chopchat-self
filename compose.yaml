@@ -22,7 +22,7 @@ services:
 
   # ── Open WebUI (chat + RAG orchestration) ─────────────────────────────────
   open-webui:
-    image: ghcr.io/open-webui/open-webui:${OPENWEBUI_VERSION:-v0.12.3}
+    image: ghcr.io/open-webui/open-webui:${OPENWEBUI_VERSION:-v0.13.3}
     container_name: chopchat-open-webui
     restart: unless-stopped
     ports:
@@ -66,6 +66,12 @@ services:
       # MUST match the embedding model recorded in the knowledge manifest
       # (KNOWLEDGE_EMBEDDING_MODEL below). Do not change one without the other.
       RAG_EMBEDDING_MODEL:       "${KNOWLEDGE_EMBEDDING_MODEL:-nomic-embed-text}"
+      # OWUI's own RAG (team knowledge bases, unfiltered uploads). 0.13 raises
+      # the defaults to top_k 10; pin the pre-0.13 value so prompt size stays
+      # small on local models. Community retrieval runs in the gateway (filter
+      # TOP_K 12) and is unaffected.
+      RAG_TOP_K:                 "3"
+      RAG_TOP_K_RERANKER:        "3"
 
       # ── Tool Search: large tool definitions (OWUI's built-in calendar,
       # notes, automations …) are listed by name and loaded on demand, about
