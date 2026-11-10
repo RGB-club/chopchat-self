@@ -244,6 +244,13 @@ Failure behaviour: if the API is unreachable, the key expired, or a download
 fails, your stack **keeps working** on the last applied snapshot and retries
 with backoff.
 
+## Verifying the images
+
+The three images the stack pulls are built and signed by GitHub Actions
+(keyless Sigstore). To check a signature, or to pin an image by digest so a
+moved tag can't change what you run, see
+[docs/verify-images.md](docs/verify-images.md).
+
 ## License
 
 MIT for everything in this repo. The knowledge snapshots are licensed for

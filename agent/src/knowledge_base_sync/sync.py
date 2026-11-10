@@ -20,7 +20,7 @@ from .manifest import Manifest, ManifestError, fetch_manifest, parse_manifest
 from .ollama import OllamaError, OllamaAdmin
 from .openwebui import OpenWebUIAdmin, OpenWebUIError
 from .qdrant import QdrantAdmin, QdrantError
-from .signing import verify_with_any_key
+from .signing import verify_bytes_with_any_key, verify_with_any_key
 from .stackgate import check_stack_compat, stack_update_hint
 from .state import StateStore
 
@@ -473,6 +473,18 @@ class GatewayFilterProvider:
                 raise RuntimeError(
                     "filter checksum mismatch from the gateway — refusing to install"
                 )
+        # Optional: when this stack is told which key to trust, refuse an unsigned
+        # or wrongly signed filter. Off by default — the local gateway is the same
+        # cosign-signed image; set FILTER_BUNDLE_PUBLIC_KEY to turn it on.
+        public_key = (os.environ.get("FILTER_BUNDLE_PUBLIC_KEY") or "").strip()
+        if public_key and not verify_bytes_with_any_key(
+            source.encode("utf-8"),
+            response.headers.get("X-Filter-Signature", ""),
+            public_key,
+        ):
+            raise RuntimeError(
+                "filter signature missing or invalid — refusing to install"
+            )
         logger.info(
             "owui: filter %s v%s (sha256 %s…, gateway %s) from the gateway",
             func_id, response.headers.get("X-Filter-Version", "?"),

@@ -54,3 +54,22 @@ def test_any_key_of_a_rotation_list_verifies():
     keys = f"{old.verify_key.encode().hex()},{new.verify_key.encode().hex()}"
     assert verify_with_any_key(payload, sig, keys)
     assert not verify_with_any_key(payload, sig, old.verify_key.encode().hex())
+
+
+def test_bytes_signature_verifies_detached_bytes():
+    import base64
+
+    from nacl.signing import SigningKey
+
+    from knowledge_base_sync.signing import verify_bytes_signature, verify_bytes_with_any_key
+
+    signing = SigningKey.generate()
+    message = b"version: 1.0.0\nfile_handler: true\n"   # a served filter bundle
+    signature = base64.b64encode(signing.sign(message).signature).decode()
+    pub = signing.verify_key.encode().hex()
+    assert verify_bytes_signature(message, signature, pub)
+    assert not verify_bytes_signature(message + b"\n", signature, pub)   # tampered bytes
+    assert not verify_bytes_signature(message, "not-base64!!!", pub)
+    other = SigningKey.generate().verify_key.encode().hex()
+    assert not verify_bytes_signature(message, signature, other)
+    assert verify_bytes_with_any_key(message, signature, f"{other},{pub}")

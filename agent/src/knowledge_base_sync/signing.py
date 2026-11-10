@@ -44,3 +44,24 @@ def verify_with_any_key(payload: dict, signature_b64: str, public_keys_csv: str)
         verify_manifest_signature(payload, signature_b64, key.strip())
         for key in public_keys_csv.split(",") if key.strip()
     )
+
+
+def verify_bytes_signature(message: bytes, signature_b64: str, public_key_hex: str) -> bool:
+    """True if signature_b64 is a valid Ed25519 signature over ``message``.
+
+    Detached signatures over the exact bytes — the gateway's filter bundle
+    (``X-Filter-Signature``), as opposed to the manifest's canonical JSON."""
+    try:
+        signature = base64.b64decode(signature_b64, validate=True)
+        VerifyKey(bytes.fromhex(public_key_hex)).verify(message, signature)
+        return True
+    except (BadSignatureError, ValueError, TypeError, binascii.Error):
+        return False
+
+
+def verify_bytes_with_any_key(message: bytes, signature_b64: str, public_keys_csv: str) -> bool:
+    """True if any of the comma-separated public keys verifies ``message``."""
+    return any(
+        verify_bytes_signature(message, signature_b64, key.strip())
+        for key in public_keys_csv.split(",") if key.strip()
+    )

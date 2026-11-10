@@ -1,0 +1,51 @@
+name: security
+
+# Static analysis (Semgrep), dependency audit (pip-audit over the knowledge-base
+# sync agent) and filesystem scan (Trivy). Complements secret-scan.yml
+# (gitleaks). Advisory by default — mark a job required in branch protection to
+# make it gate merges.
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+  schedule:
+    - cron: "31 6 * * 1" # weekly — catches advisories published after a push
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: semgrep (default + security-audit rules)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:latest \
+            semgrep scan --config p/default --config p/security-audit --error --quiet
+
+  pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip pip-audit
+      - name: pip-audit (agent project)
+        run: pip-audit agent
+
+  trivy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: trivy filesystem scan (vulns, secrets, misconfig)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
