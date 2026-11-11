@@ -245,7 +245,7 @@ class OpenWebUIAdmin:
     # A self-hoster who has opted a key into managed inference (dashboard) and
     # set MANAGED_INFERENCE_URL gets an OpenAI-compatible connection pointing
     # at the platform edge installed here. The credential is the stack's own
-    # KNOWLEDGE_API_KEY (the same `nak_`/`ntk_` key). Merged, never
+    # KNOWLEDGE_API_KEY (the same `nak_` key). Merged, never
     # destructive: existing connections — including admin-made ones — are
     # preserved. The opt-in is enforced at the website; a key without it simply
     # returns 403 and chat shows no managed models.
