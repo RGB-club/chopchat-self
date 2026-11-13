@@ -228,7 +228,7 @@ services:
   # Ports stay on loopback: IDE clients run on this machine, so there is no
   # reason to expose the gateway to the LAN.
   knowledge-gateway:
-    image: ${GATEWAY_IMAGE:-ghcr.io/justrtfm-ai/knowledge-gateway:v0.1}
+    image: ${GATEWAY_IMAGE:-ghcr.io/justrtfm-ai/knowledge-gateway:v0.3.0}
     container_name: chopchat-knowledge-gateway
     restart: unless-stopped
     environment:
@@ -256,13 +256,23 @@ services:
       RERANK_SERVICE_URL:          "http://rerank:8002"
       KNOWLEDGE_RERANK_MODEL:      "${KNOWLEDGE_RERANK_MODEL:-crossencoder_minilm}"
       KNOWLEDGE_RERANK_TOP_N:      "${KNOWLEDGE_RERANK_TOP_N:-20}"
-      KNOWLEDGE_ACCOUNT_RERANK_PROVIDERS: "${KNOWLEDGE_ACCOUNT_RERANK_PROVIDERS:-jev_listwise}"
+      KNOWLEDGE_ACCOUNT_RERANK_PROVIDERS: "${KNOWLEDGE_ACCOUNT_RERANK_PROVIDERS:-jev_noul,jev_listwise}"
       # Runtime fallback when the configured provider fails (e.g. Jev out
       # of credit): this local arm serves, then fusion order as the floor.
       # `none` disables the chain (straight-to-fusion fail-open).
       KNOWLEDGE_RERANK_FALLBACK_PROVIDER: "${KNOWLEDGE_RERANK_FALLBACK_PROVIDER:-rerank_http}"
       KNOWLEDGE_RERANK_FALLBACK_MODEL:   "${KNOWLEDGE_RERANK_FALLBACK_MODEL:-crossencoder_minilm}"
       KNOWLEDGE_RERANK_FAIL_COOLDOWN:    "${KNOWLEDGE_RERANK_FAIL_COOLDOWN:-60}"
+      # Retrieval shaping — the setup the hosted chat and the answer
+      # benchmarks run on (active only with a reranker): 4 official-docs
+      # pages join the rerank pool, at most 4 excerpts per forum thread,
+      # forum excerpts under 0.1 of the best match dropped. The absolute
+      # floor (MiniLM 0.1, Jev 0.08) is built in; override with
+      # KNOWLEDGE_MIN_RERANK_SCORE (see docs/reranking.md).
+      KNOWLEDGE_DOCS_LANE:         "${KNOWLEDGE_DOCS_LANE:-4}"
+      KNOWLEDGE_MAX_PER_THREAD:    "${KNOWLEDGE_MAX_PER_THREAD:-4}"
+      KNOWLEDGE_MIN_RELATIVE_SCORE: "${KNOWLEDGE_MIN_RELATIVE_SCORE:-0.1}"
+      KNOWLEDGE_MIN_RERANK_SCORE:  "${KNOWLEDGE_MIN_RERANK_SCORE:-}"
       TYPESAFE_API_KEY:            "${TYPESAFE_API_KEY:-}"
       JINA_API_KEY:                "${JINA_API_KEY:-}"
       ZERANK_API_KEY:              "${ZERANK_API_KEY:-}"
@@ -294,7 +304,7 @@ services:
   # add qwen3_reranker_4b. Small hosts can stop it and set
   # KNOWLEDGE_RERANK_PROVIDER=none.
   rerank:
-    image: ${RERANK_IMAGE:-ghcr.io/justrtfm-ai/rerank-service:v0.1}
+    image: ${RERANK_IMAGE:-ghcr.io/justrtfm-ai/rerank-service:v0.3.0}
     container_name: chopchat-rerank
     restart: unless-stopped
     environment:

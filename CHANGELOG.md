@@ -22,6 +22,28 @@ against it for new options.
 
 ### Changed
 
+- **Knowledge gateway + rerank service `v0.3.0`** (`GATEWAY_IMAGE`,
+  `RERANK_IMAGE`):
+  - Weak excerpts are dropped by a minimum rerank score (MiniLM 0.1, Jev
+    0.08): an off-topic question gets no excerpts instead of 12.
+  - Retrieval now runs the setup the hosted chat and the answer benchmarks
+    use: 4 official-docs pages join the rerank pool, at most 4 excerpts per
+    forum thread, forum excerpts far below the best match are dropped
+    (`KNOWLEDGE_DOCS_LANE`, `KNOWLEDGE_MAX_PER_THREAD`,
+    `KNOWLEDGE_MIN_RELATIVE_SCORE` in `compose.yaml`).
+  - Your build no longer outranks relevance: a version match only breaks
+    near-ties between equally relevant excerpts, and documentation pages are
+    never moved up for matching your build.
+  - The search decision skips accepted offers ("yes — run it", "the first
+    one") and sees the end of long answers, where the offers are.
+  - Retrieval filter `1.11.0`: follow-ups like "yes, run it" are searched
+    with the previous question and the previous answer's key terms, so the
+    search finds the topic the message never names.
+  - Jev (with your own key) now uses `jev_noul` for reranking — the best
+    benchmark result, and the mode with a calibrated minimum score.
+  - The rerank service loads its model at startup, so the first question
+    after a restart is no longer slow or unranked.
+
 - **Open WebUI `v0.11.3` → `v0.13.3`** (tested pin; expected range `v0.13.x`).
   Brings two-factor sign-in and shared chats with replies (0.12), tabs and
   terminals, MCP Apps, comments and a notification inbox, agents/automations
@@ -93,6 +115,9 @@ against it for new options.
 
 ### Fixed
 
+- **Gateway and rerank image pins** now default to `:v0.3.0` (were
+  `:v0.1`, older than every published gateway release).
+
 - **Local model servers are reachable on Linux.** `open-webui` now maps
   `host.docker.internal` to the host (`extra_hosts`), so an Ollama or LM Studio
   connection to `http://host.docker.internal:…` works on Linux as it already
@@ -100,6 +125,10 @@ against it for new options.
   must listen beyond loopback.
 
 ### Docs
+
+- [docs/reranking.md](docs/reranking.md): reranking and the search decision
+  — local (default), Jev with your own key, or none. `.env.example` lists the
+  same options.
 
 - README: GPU notes — local models use the GPU through their own server; Open
   WebUI's `-cuda` image only speeds up its voice input (Whisper), with the
