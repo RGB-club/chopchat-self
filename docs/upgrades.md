@@ -20,8 +20,8 @@ Every stack release declares what it was tested against. Current release
 | Component | Pinned in | Version | Notes |
 |---|---|---|---|
 | knowledge-base-sync (agent) | `.env` / `compose.yaml` | `v0.3.3` | enforces the manifest's stack floors |
-| knowledge-gateway | `.env` / `compose.yaml` | `v0.1.x` | serves the OWUI filter + `X-Gateway-Version` |
-| rerank-service | `.env` / `compose.yaml` | `v0.1.x` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
+| knowledge-gateway | `.env` / `compose.yaml` | `v0.3.x` | serves the OWUI filter + `X-Gateway-Version` |
+| rerank-service | `.env` / `compose.yaml` | `v0.3.x` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
 | open-webui | `.env` (`OPENWEBUI_VERSION`) | `v0.13.3` | **tested** tag; expected range `v0.13.x` |
 | qdrant | `.env` | `v1.19.0` | |
 | ollama | `.env` | `0.12.6` | embeddings only — its model must match the snapshots |

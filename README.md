@@ -159,6 +159,7 @@ instead is in `remote-relay-design.md` §3.
 | [docs/telemetry.md](docs/telemetry.md) | Attribution opt-in/out (telemetry is off by default) |
 | [docs/studio-scaling.md](docs/studio-scaling.md) | Postgres/Redis profile, multi-instance, SQLite→Postgres upgrade |
 | [docs/upgrades.md](docs/upgrades.md) | How updates arrive, version pins, compatibility, rollback |
+| [docs/reranking.md](docs/reranking.md) | Reranking and the search decision: local (default) vs Jev with your own key |
 | [docs/theme.md](docs/theme.md) | Chat colors, using your own stylesheet |
 | [agent/](agent/) | knowledge-base-sync agent source, tests, image build |
 
