@@ -35,6 +35,9 @@ class StateStore:
     def applied_version(self) -> str | None:
         return self._data.get("applied_version")
 
+    def get(self, key: str, default=None):
+        return self._data.get(key, default)
+
     def save(self, **updates) -> None:
         self._data.update(updates)
         self._data["updated_at"] = _now_iso()

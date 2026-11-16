@@ -114,6 +114,8 @@ class FakeOpenWebUI:
         self.valves: dict[str, dict] = {}
         self.account_banner: str | None = None
         self.account_banner_registered: bool | None = None
+        self.managed: tuple | None = None
+        self.managed_removed: tuple | None = None
 
     def get_function(self, func_id):
         return self.functions.get(func_id)
@@ -134,6 +136,15 @@ class FakeOpenWebUI:
 
     def set_valves(self, func_id, valves):
         self.valves[func_id] = dict(valves)
+
+    def ensure_managed_inference_connection(self, base_url, api_key):
+        self.managed = (base_url, api_key)
+        return True
+
+    def remove_managed_inference_connection(self, base_url="", api_key=""):
+        self.managed_removed = (base_url, api_key)
+        self.managed = None
+        return True
 
     def set_account_banner(self, dashboard_url, registered=True):
         self.account_banner = dashboard_url

@@ -475,3 +475,32 @@ def test_account_banner_hidden_when_dashboard_url_blank(tmp_path, monkeypatch):
     sync.run_cycle()
 
     assert owui.account_banner is None
+
+
+# ── Managed inference: the connection follows MANAGED_INFERENCE_URL ──────────
+
+def test_managed_inference_connection_follows_the_env(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    _gateway_get(monkeypatch, FILTER_SOURCE)
+    key = make_config(tmp_path).knowledge_api_key
+
+    # Set: installed, and the URL is remembered.
+    owui = FakeOpenWebUI()
+    cfg, state, sync = make_sync(
+        tmp_path, config=make_config(tmp_path, managed_inference_url="https://edge.test"),
+        raw=raw, openwebui=owui, monkeypatch=monkeypatch,
+    )
+    sync.run_cycle()
+    assert owui.managed == ("https://edge.test", key)
+    assert state.get("managed_inference_url") == "https://edge.test"
+
+    # Unset again: the connection this agent installed is removed.
+    owui2 = FakeOpenWebUI()
+    cfg2, state2, sync2 = make_sync(
+        tmp_path, config=make_config(tmp_path, managed_inference_url=""),
+        raw=raw, openwebui=owui2, monkeypatch=monkeypatch,
+    )
+    sync2.run_cycle()
+    assert owui2.managed_removed == ("https://edge.test", key)
+    assert owui2.managed is None
+    assert state2.get("managed_inference_url") == ""

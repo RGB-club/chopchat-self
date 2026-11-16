@@ -206,13 +206,29 @@ class KnowledgeSynchronizer:
     def ensure_managed_inference(self) -> None:
         """Point chat at the platform's managed-inference edge, when configured.
 
-        Only acts when MANAGED_INFERENCE_URL is set and the stack has an account
-        key (the credential the edge authenticates). A no-op otherwise, so a
-        bring-your-own-model stack is untouched. Best-effort: a failure leaves
-        chat working on the stack's own models.
+        With MANAGED_INFERENCE_URL set and an account key (the credential the
+        edge authenticates) the connection is installed. With the URL unset (or
+        changed) the connection this agent installed earlier is removed, so
+        switching back to your own models leaves no dead connection and no
+        account key behind in Open WebUI. Connections you made yourself are
+        never touched. Best-effort: a failure leaves chat working on the
+        stack's own models.
         """
-        if self.openwebui is None or not self.cfg.managed_inference_url:
+        if self.openwebui is None:
             return
+        wanted = self.cfg.managed_inference_url
+        installed = self.state.get("managed_inference_url") or ""
+        if not wanted:
+            # Also covers a connection installed before the URL was
+            # remembered: it carries the stack's account key.
+            self.openwebui.remove_managed_inference_connection(
+                installed, self.cfg.knowledge_api_key
+            )
+            if installed:
+                self.state.save(managed_inference_url="")
+            return
+        if installed and installed != wanted:
+            self.openwebui.remove_managed_inference_connection(installed)
         if not self.cfg.knowledge_api_key:
             logger.info(
                 "managed inference: MANAGED_INFERENCE_URL is set but "
@@ -224,6 +240,8 @@ class KnowledgeSynchronizer:
             self.openwebui.ensure_managed_inference_connection(
                 self.cfg.managed_inference_url, self.cfg.knowledge_api_key
             )
+            if installed != wanted:
+                self.state.save(managed_inference_url=wanted)
         except OpenWebUIError as exc:
             logger.warning("owui: managed-inference connection failed: %s", exc)
 

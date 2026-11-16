@@ -83,6 +83,19 @@ connect in OWUI: Admin Settings → Connections takes any OpenAI-compatible
 endpoint (LM Studio, llama.cpp server, vLLM, cloud providers) plus an Ollama
 connection for models on your own machine.
 
+**Your provider keys stay here.** A key for OpenAI, Anthropic, OpenRouter or
+any other provider is entered in this stack's Open WebUI (Admin Settings →
+Connections) and stored in its database on your machine. It is never sent
+to chopchat.io; the website's *ai keys* page belongs to the hosted chat and has
+nothing to do with a self-hosted stack.
+
+**Or use our models with prepaid credits.** Set `MANAGED_INFERENCE_URL` in
+`.env` and turn on *managed inference* for your key in the dashboard
+(`.env.example` has the details). `knowledge-base-sync` adds the connection;
+remove the variable and run `docker compose up -d` and it removes the
+connection again, leaving the ones you made yourself alone. In this mode
+your prompts go to us and on to the model provider.
+
 Model servers on the same machine are reachable as `host.docker.internal` —
 e.g. `http://host.docker.internal:11434` for Ollama,
 `http://host.docker.internal:1234/v1` for LM Studio. This works on Docker

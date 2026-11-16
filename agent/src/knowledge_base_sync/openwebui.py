@@ -304,6 +304,56 @@ class OpenWebUIAdmin:
         logger.info("owui: managed-inference connection ready at %s", target)
         return True
 
+    def remove_managed_inference_connection(self, base_url: str = "", api_key: str = "") -> bool:
+        """Remove the managed-inference connection this agent installed.
+
+        A connection is ours when its URL is the edge URL we installed
+        (``base_url``) or its key is the stack's account key (``api_key``):
+        that key is only ever a credential for our edge. Every other
+        connection is kept, with its settings (they are stored by position, so
+        the ones after a removed entry move up). Best-effort, never raises.
+        """
+        target = (base_url.rstrip("/") + "/v1") if base_url else ""
+        if not target and not api_key:
+            return False
+        try:
+            stored = self._request("GET", "/openai/config")
+        except OpenWebUIError as exc:
+            logger.warning("owui: could not read the OpenAI config (%s) — left unchanged", exc)
+            return False
+        stored = stored if isinstance(stored, dict) else {}
+        urls = list(stored.get("OPENAI_API_BASE_URLS") or [])
+        keys = list(stored.get("OPENAI_API_KEYS") or [])
+        configs = dict(stored.get("OPENAI_API_CONFIGS") or {})
+        while len(keys) < len(urls):
+            keys.append("")
+
+        keep = [
+            i for i, url in enumerate(urls)
+            if not ((target and url.rstrip("/") == target) or (api_key and keys[i] == api_key))
+        ]
+        if len(keep) == len(urls):
+            return False
+        new_configs = {str(n): configs[str(i)] for n, i in enumerate(keep) if str(i) in configs}
+        try:
+            self._request(
+                "POST",
+                "/openai/config",
+                json={
+                    "OPENAI_API_BASE_URLS": [urls[i] for i in keep],
+                    "OPENAI_API_KEYS": [keys[i] for i in keep],
+                    "OPENAI_API_CONFIGS": new_configs,
+                },
+            )
+        except OpenWebUIError as exc:
+            logger.warning(
+                "owui: could not remove the managed-inference connection (%s) — "
+                "remove it under Admin → Settings → Connections", exc,
+            )
+            return False
+        logger.info("owui: managed-inference connection removed")
+        return True
+
     # ── Platform skills ──────────────────────────────────────────────────────
     # Same rules as the hosted installer (rag-pipeline install_owui_filters.py):
     # created readable by every user, updated in place (OWUI keeps no new

@@ -314,6 +314,49 @@ def test_managed_inference_connection_is_idempotent():
     assert not _openai_posts(s)
 
 
+def test_managed_inference_connection_is_removed_and_others_keep_their_settings():
+    s = StubSession()
+    s.route("GET", MANAGED, StubResponse({
+        "OPENAI_API_BASE_URLS": ["https://edge.test/v1", "http://host.docker.internal:1234/v1"],
+        "OPENAI_API_KEYS": ["nak_vvvv_x", "lm-studio"],
+        "OPENAI_API_CONFIGS": {"0": {"enable": True}, "1": {"enable": True, "prefix_id": "lm"}},
+    }))
+    s.route("POST", MANAGED, StubResponse({}))
+
+    assert make_admin(s).remove_managed_inference_connection("https://edge.test") is True
+
+    (body,) = _openai_posts(s)
+    assert body["OPENAI_API_BASE_URLS"] == ["http://host.docker.internal:1234/v1"]
+    assert body["OPENAI_API_KEYS"] == ["lm-studio"]
+    assert body["OPENAI_API_CONFIGS"] == {"0": {"enable": True, "prefix_id": "lm"}}
+
+
+def test_managed_inference_connection_is_found_by_the_account_key():
+    s = StubSession()
+    s.route("GET", MANAGED, StubResponse({
+        "OPENAI_API_BASE_URLS": ["https://api.openai.com/v1", "https://old-edge.test/v1"],
+        "OPENAI_API_KEYS": ["sk-own", "nak_vvvv_x"],
+        "OPENAI_API_CONFIGS": {},
+    }))
+    s.route("POST", MANAGED, StubResponse({}))
+
+    assert make_admin(s).remove_managed_inference_connection("", "nak_vvvv_x") is True
+    (body,) = _openai_posts(s)
+    assert body["OPENAI_API_BASE_URLS"] == ["https://api.openai.com/v1"]
+
+
+def test_removing_leaves_a_stack_without_our_connection_alone():
+    s = StubSession()
+    s.route("GET", MANAGED, StubResponse({
+        "OPENAI_API_BASE_URLS": ["https://api.openai.com/v1"],
+        "OPENAI_API_KEYS": ["sk-own"],
+        "OPENAI_API_CONFIGS": {},
+    }))
+
+    assert make_admin(s).remove_managed_inference_connection("https://edge.test", "nak_vvvv_x") is False
+    assert not _openai_posts(s)
+
+
 def test_managed_inference_connection_empty_is_a_noop():
     s = StubSession()
     assert make_admin(s).ensure_managed_inference_connection("", "nak_vvvv_x") is False
