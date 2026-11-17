@@ -112,6 +112,15 @@ against it for new options.
   turn it on in Admin → Settings → Interface (a stored setting wins over env).
 - **`scripts/upgrade.sh`** copies the OWUI SQLite database to
   `./owui-webui-<timestamp>.db` before upgrading the default profile.
+- **Open WebUI's Ollama connection points at your own Ollama.** On a fresh
+  install `OLLAMA_BASE_URL` now defaults to `http://host.docker.internal:11434`
+  (Ollama on this machine, overridable in `.env`) instead of the bundled
+  embedding-only container, which used to show `nomic-embed-text` in the chat
+  model picker. Embeddings are pinned to the bundled container separately
+  (`RAG_OLLAMA_BASE_URL`).
+- **Open WebUI no longer receives `KNOWLEDGE_API_KEY` and `TYPESAFE_API_KEY`.**
+  It reads all of `.env`; those two keys belong to other services and are now
+  blanked for the `open-webui` container.
 
 ### Fixed
 
@@ -133,6 +142,12 @@ against it for new options.
 - README: GPU notes — local models use the GPU through their own server; Open
   WebUI's `-cuda` image only speeds up its voice input (Whisper), with the
   override needed to use it.
+
+- README: the Quickstart now includes connecting a chat model, and the new
+  *Connect a chat model* section lists which key goes where (`.env` vs Open
+  WebUI) with connection values for OpenRouter, OpenAI, Anthropic, LM Studio,
+  llama.cpp/vLLM and Ollama. `.env.example` documents seeding connections from
+  `.env` (first start only).
 
 ### Upgrade notes
 
@@ -156,6 +171,11 @@ against it for new options.
   Open WebUI does not support rolling updates across this schema change.
 - Nothing to change in `.env` unless you pinned `OPENWEBUI_VERSION` yourself;
   then set it to `v0.13.3`.
+- **Existing stacks keep their Ollama connection** (Open WebUI stores it in
+  its database). If `nomic-embed-text` shows up as a chat model, open *Admin
+  Settings → Connections* and change the Ollama URL to
+  `http://host.docker.internal:11434`, or switch that connection off if you
+  run no Ollama on this machine. Embeddings are not affected.
 - Optional, new in Open WebUI: `ENABLE_VALVE_ENCRYPTION=true` stores filter
   valves (including the knowledge API key) encrypted with `WEBUI_SECRET_KEY` —
   keep that key stable afterwards, a new key cannot decrypt the old valves.
