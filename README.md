@@ -1,7 +1,7 @@
 # ChopChat self-host
 
 Run the ChopChat knowledge chat on your own hardware. The community knowledge
-base (RAG) is **pulled** from our hosted version — you never run the scraping
+base (RAG) is **pulled** from our hosted version — you never run the indexing
 or embedding pipeline yourself.
 
 The whole system is **free** — the stack, the Qdrant snapshot updates, the
