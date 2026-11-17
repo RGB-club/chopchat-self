@@ -33,7 +33,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
-      WEBUI_NAME:                "${WEBUI_NAME:-ChopChat}"
+      WEBUI_NAME:                "${WEBUI_NAME:-Open WebUI}"
       ENABLE_SIGNUP:             "false"
       DEFAULT_USER_ROLE:         "pending"
       ENABLE_ORJSON:             "True"

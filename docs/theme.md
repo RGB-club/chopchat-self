@@ -1,32 +1,36 @@
 # Chat theme
 
-The stack styles Open WebUI in ChopChat colors: the website's dark neutrals and
-its accent on the send button, toggles, links and focus rings. It is a plain
-stylesheet, [branding/custom.css](../branding/custom.css), mounted into the
-Open WebUI container. Open WebUI loads it on every page; nothing else in
-Open WebUI is changed.
+The stack runs Open WebUI with its **stock identity** — default name, colours,
+logo, favicon and splash. `branding/custom.css` is intentionally empty, so the
+chat looks like upstream Open WebUI.
 
-## Dark by default
+## Optional brand skin
 
-Open WebUI keeps the theme in the browser (`localStorage.theme`) and has no
-server-side default — `DEFAULT_INTERFACE_SETTINGS` does not cover Theme — so
-the stack cannot choose the starting theme. On a fresh browser Open WebUI
-falls back to the system appearance, which on a light desktop is light.
+`branding/custom-brand.css.example` holds the ChopChat palette (the website's
+dark neutrals plus its accent on the send button, toggles, links and focus
+rings). It is **not applied**. Open WebUI's licence and published guidelines
+treat a deployment-level colour scheme and the app name as branding; above 50
+end users in any rolling 30-day period that needs an enterprise licence or
+written permission — see [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
 
-The **plugin window** seeds dark for you: the ChopChat companion (the chat in
-TouchDesigner) sets `localStorage.theme = 'dark'` on the chat origin before
-Open WebUI's own head script runs, so the chat opens in the website's dark look
-whether it loads the hosted chat or this stack. A theme picked in
-Settings → Interface still wins.
+To opt in, copy it to a file of your own and point `OWUI_CUSTOM_CSS` at it
+(a copy, not the tracked file, so `git pull` cannot conflict):
 
-In a plain browser, pick **Dark** (or **OLED Dark**) once in
-Settings → Interface; Open WebUI remembers it on that browser.
+```bash
+cp branding/custom-brand.css.example my-theme.css
+# .env
+OWUI_CUSTOM_CSS=./my-theme.css
 
+docker compose up -d open-webui
+```
 
-## Use your own
+The quickest change is the `--brand-accent` variables at the top; the
+`--color-gray-*` ramp recolors the whole interface.
 
-Point `OWUI_CUSTOM_CSS` in `.env` at your own file and recreate the
-container:
+## Use your own stylesheet
+
+Point `OWUI_CUSTOM_CSS` in `.env` at your own file and recreate the container
+(a copy, not an in-place edit, so `git pull` cannot conflict):
 
 ```bash
 # .env
@@ -35,19 +39,18 @@ OWUI_CUSTOM_CSS=./my-theme.css
 docker compose up -d open-webui
 ```
 
-Start from a copy of `branding/custom.css` rather than editing it in place,
-because `git pull` would conflict with your edits. The quickest change is
-the `--brand-accent` variables at the top. The `--color-gray-*` ramp
-recolors the whole interface.
+To get Open WebUI's stock look, point `OWUI_CUSTOM_CSS` at an empty file (or
+leave the default `branding/custom.css`).
 
-To get Open WebUI's stock look, point `OWUI_CUSTOM_CSS` at an empty file.
-
-Keep the Open WebUI name and logo as they are. The
-[Open WebUI license](https://docs.openwebui.com/license) limits removing or
-replacing its branding. Colors and layout are yours to change.
+Layout is yours to change. **Colour, name and logo** are treated as Open WebUI
+branding: its [guidance](https://docs.openwebui.com/brand) prohibits rebranding
+or co-branding once a deployment exceeds 50 end users in a rolling 30-day
+period, absent an enterprise licence or written permission. That covers
+`WEBUI_NAME` and the optional accent palette.
 
 ## After an Open WebUI upgrade
 
-The gray ramp uses Open WebUI's own variables and survives upgrades. The
-accent rules target a few elements by id and role. If the send button or
-toggles lose the accent after an upgrade, update those selectors.
+The optional skin's gray ramp uses Open WebUI's own variables and survives
+upgrades. Its accent rules target a few elements by id and role. If you opt in
+and the send button or toggles lose the accent after an upgrade, update those
+selectors.

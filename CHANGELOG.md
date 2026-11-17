@@ -14,11 +14,12 @@ against it for new options.
 
 ### Added
 
-- **Chat theme.** Open WebUI now uses the website's dark neutrals and the
-  brand accent (send button, toggles, links, focus rings), from
-  `branding/custom.css`. Set `OWUI_CUSTOM_CSS` in `.env` to use your own
-  stylesheet; see [docs/theme.md](docs/theme.md). The Open WebUI name and
-  logo are unchanged.
+- **Optional chat skin.** `branding/custom-brand.css.example` holds the
+  website's dark neutrals and brand accent (send button, toggles, links, focus
+  rings). It is **not applied** — the stack keeps Open WebUI's stock identity
+  (name, colours, logo). Copy it to your own file and point `OWUI_CUSTOM_CSS`
+  at it to opt in; above 50 end users Open WebUI's licence requires its stock
+  identity or an enterprise licence. See [docs/theme.md](docs/theme.md).
 
 ### Changed
 

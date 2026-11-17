@@ -309,7 +309,24 @@ moved tag can't change what you run, see
 
 ## License
 
-MIT for everything in this repo. The knowledge snapshots are licensed for
-personal use through the stack's pull mechanism — anonymous for the first
-bootstrap, registered (free) for automatic updates — under the API terms, see
-[docs/api-key.md](docs/api-key.md).
+The code in this repo (compose stack, `knowledge-base-sync` agent, scripts,
+docs) is **MIT** — see [LICENSE](LICENSE).
+
+Everything the stack pulls at runtime keeps its own licence:
+
+- **`knowledge-gateway` and `rerank` images** are built from our Business
+  Source License 1.1 code. Self-hosting is permitted, including commercial
+  internal use; hosting or reselling them as a service to third parties for
+  monetary compensation is not.
+- **Knowledge snapshots** (the Knowledge Index: Qdrant collections, embeddings,
+  source-derived fragments, metadata) are licensed under Part B of the
+  [Self-Hosted Software and Knowledge Licence](https://chopchat.io/legal/self-hosted-licence).
+  You may use them with your own self-hosted knowledge service, including
+  commercially; you may not redistribute or commercialize the Index itself.
+- **Open WebUI, Qdrant, Ollama, Postgres and Valkey** are third-party
+  components under their own licences — see
+  [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The stack defaults to
+  Open WebUI's stock identity; the optional brand skin
+  (`branding/custom-brand.css.example`) and any `WEBUI_NAME` change require an
+  enterprise licence/written permission above 50 end users in a rolling
+  30-day period.
