@@ -58,8 +58,19 @@ services:
       USER_PERMISSIONS_FEATURES_DIRECT_TOOL_SERVERS: "true"
       ENABLE_DIRECT_INTEGRATIONS: "true"
 
+      # ── Chat models: Ollama on this machine ─────────────────────────────
+      # Open WebUI's Ollama connection is for YOUR chat models, so it points
+      # at an Ollama on the host, not at the bundled embedding-only container
+      # (that one would list nomic-embed-text as a "chat model"). No Ollama on
+      # the host? The connection just lists nothing. Override in .env. First
+      # boot only: an existing database keeps its saved connection (Admin →
+      # Settings → Connections).
+      OLLAMA_BASE_URL:           "${OLLAMA_BASE_URL:-http://host.docker.internal:11434}"
+
       # ── Knowledge RAG wiring ────────────────────────────────────────────
-      OLLAMA_BASE_URL:           "http://ollama:11434"
+      # Embeddings always use the bundled container: query vectors must
+      # match the snapshot's vectors.
+      RAG_OLLAMA_BASE_URL:       "http://ollama:11434"
       VECTOR_DB:                 "qdrant"
       QDRANT_URI:                "http://qdrant:6333"
       RAG_EMBEDDING_ENGINE:      "ollama"
@@ -83,6 +94,13 @@ services:
 
       THREAD_POOL_SIZE:          "2000"
       DATABASE_USER_ACTIVE_STATUS_UPDATE_INTERVAL: "300"
+
+      # ── Stack secrets Open WebUI never needs ────────────────────────────
+      # env_file below hands Open WebUI all of .env. These belong to other
+      # services (knowledge-base-sync, the gateway); blanking them here keeps
+      # them out of this container (an environment entry wins over env_file).
+      KNOWLEDGE_API_KEY:         ""
+      TYPESAFE_API_KEY:          ""
 
     # .env carries WEBUI_SECRET_KEY etc.; .env.studio (optional) carries
     # DATABASE_URL / REDIS_URL for the studio profile.

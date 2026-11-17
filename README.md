@@ -59,15 +59,25 @@ Contributors chip is the only credit self-host produces.
    knowledge-base-sync uses the same login to install the retrieval filter (and the
    platform skills) — that is why the password lives in `.env`. Signups stay
    disabled.
-3. **Wait for the first sync** — `docker compose logs -f knowledge-base-sync`. The first
+3. **Connect a chat model** — the stack ships the knowledge, not a chat
+   model. Pick one route (details in [Connect a chat model](#connect-a-chat-model)):
+   - **Ollama / LM Studio on this machine** — Ollama at
+     `localhost:11434` is already connected; its models show up in the model
+     picker. LM Studio: add it under *Admin Settings → Connections*.
+   - **A cloud provider with your own key** (OpenRouter, OpenAI, Anthropic …)
+     — *Admin Settings → Connections*, values in the table below.
+   - **Our models with prepaid credits** — set `MANAGED_INFERENCE_URL`
+     (needs the account key from step 6).
+4. **Wait for the first sync** — `docker compose logs -f knowledge-base-sync`. The first
    cycle downloads the full knowledge snapshot and may take a while depending
    on its size. The `knowledge-base-sync` health endpoint stays at `/healthz` inside the
    compose network. In the same cycle the agent installs the retrieval filter
    from the gateway (`docker compose logs knowledge-base-sync | grep "owui: filter"`).
-4. **Ask a question** — just chat. The retrieval filter runs on every turn
+5. **Ask a question** — pick your model in the chat's model picker and ask.
+   The retrieval filter runs on every turn
    through the local gateway (hybrid search + rerank + the requery decision),
    and the "Contributors (N)" chip appears next to OWUI's own sources.
-5. **(Optional) Automatic weekly updates** — register a free account at
+6. **(Optional) Automatic weekly updates** — register a free account at
    [chopchat.io](https://chopchat.io), open *Dashboard → self-host*, create a
    key (`nak_td_…`, see [docs/api-key.md](docs/api-key.md)) and paste it into
    `.env` as `KNOWLEDGE_API_KEY`, then `docker compose up -d` again. Without
@@ -75,34 +85,72 @@ Contributors chip is the only credit self-host produces.
    always shows a dismissible **Your account** banner linking to your
    dashboard on chopchat.io — credits, attribution and your self-host key.
 
-## Use your own models
+## Connect a chat model
 
-The `ollama` container only does **embeddings** — its vectors must match the
-snapshots, keep it as the RAG embedding engine. Chat models are whatever you
-connect in OWUI: Admin Settings → Connections takes any OpenAI-compatible
-endpoint (LM Studio, llama.cpp server, vLLM, cloud providers) plus an Ollama
-connection for models on your own machine.
+The stack runs no chat model of its own. The bundled `ollama` container only
+does **embeddings** (its vectors must match the snapshots) and is not offered
+for chat. Which keys go where:
 
-**Your provider keys stay here.** A key for OpenAI, Anthropic, OpenRouter or
-any other provider is entered in this stack's Open WebUI (Admin Settings →
-Connections) and stored in its database on your machine. It is never sent
-to chopchat.io; the website's *ai keys* page belongs to the hosted chat and has
+| Key | Where it goes |
+|-----|---------------|
+| `WEBUI_ADMIN_PASSWORD`, `WEBUI_SECRET_KEY` | `.env` (required) |
+| `KNOWLEDGE_API_KEY` (`nak_td_…`, optional) | `.env` — weekly knowledge updates, and the credential for managed inference |
+| Model provider keys (OpenAI, Anthropic, OpenRouter …) | Open WebUI → *Admin Settings → Connections* |
+| `TYPESAFE_API_KEY` (optional) | `.env` — Jev reranking, see [docs/reranking.md](docs/reranking.md) |
+
+**Your provider keys stay here.** A key you enter under *Connections* is
+stored in this stack's database on your machine and never sent to
+chopchat.io. The website's *ai keys* page belongs to the hosted chat and has
 nothing to do with a self-hosted stack.
 
-**Or use our models with prepaid credits.** Set `MANAGED_INFERENCE_URL` in
-`.env` and turn on *managed inference* for your key in the dashboard
-(`.env.example` has the details). `knowledge-base-sync` adds the connection;
-remove the variable and run `docker compose up -d` and it removes the
-connection again, leaving the ones you made yourself alone. In this mode
-your prompts go to us and on to the model provider.
+### Add a connection
 
-Model servers on the same machine are reachable as `host.docker.internal` —
-e.g. `http://host.docker.internal:11434` for Ollama,
-`http://host.docker.internal:1234/v1` for LM Studio. This works on Docker
-Desktop and, through the stack's `extra_hosts` entry, on Linux too. On Linux
-the server must also listen beyond loopback, or the container can't reach it:
-start Ollama with `OLLAMA_HOST=0.0.0.0`, turn on *Serve on Local Network* in
-LM Studio, and keep that port closed to your LAN in the firewall.
+*Admin Settings → Connections*, then **+** next to the connection type:
+
+| Provider | Connection type | URL | Key |
+|----------|-----------------|-----|-----|
+| OpenRouter (many models, one key) | OpenAI API | `https://openrouter.ai/api/v1` | `sk-or-…` from openrouter.ai/keys |
+| OpenAI | OpenAI API | `https://api.openai.com/v1` | `sk-…` from platform.openai.com |
+| Anthropic (Claude) | **Anthropic** (native) | prefilled | `sk-ant-…` from console.anthropic.com |
+| Any other OpenAI-compatible cloud (Groq, Mistral, Together …) | OpenAI API | the provider's `/v1` base URL | the provider's key |
+| LM Studio on this machine | OpenAI API | `http://host.docker.internal:1234/v1` | leave empty |
+| llama.cpp server / vLLM on this machine | OpenAI API | `http://host.docker.internal:<port>/v1` | leave empty (or the server's `--api-key`) |
+| Ollama on this machine | Ollama API | `http://host.docker.internal:11434` | already set up — edit only for another host or port |
+
+Save, and the provider's models appear in the chat's model picker. Providers
+like OpenRouter list hundreds: limit them with the connection's *Model IDs*
+field, or hide models under *Admin Settings → Models*. That page is also
+where you set which users or groups see each model.
+
+For Claude use the native **Anthropic** type, not the OpenAI-compatible one:
+Anthropic's OpenAI-compat endpoint is evaluation-grade and drops prompt
+caching (about 10x the input cost on long RAG conversations with your own
+key). Native gives caching, thinking output and the full feature set.
+
+**Keys in `.env` instead?** Open WebUI also reads `OPENAI_API_BASE_URLS` /
+`OPENAI_API_KEYS` (and `OLLAMA_BASE_URL`) from `.env`, but **only on its first
+start**. After that its database wins and editing `.env` changes nothing. Use
+the UI unless you script fresh installs; `.env.example` has the format.
+
+### Our models with prepaid credits
+
+Set `MANAGED_INFERENCE_URL` in `.env` and turn on *managed inference* for
+your key in the dashboard (`.env.example` has the details). This needs
+`KNOWLEDGE_API_KEY`: the same `nak_td_…` key is the credential.
+`knowledge-base-sync` adds the connection next to any you made yourself.
+Remove the variable and run `docker compose up -d` and it removes that
+connection again, leaving yours alone. In this mode your prompts go to us
+and on to the model provider.
+
+### Model servers on this machine
+
+Model servers on the same machine are reachable as `host.docker.internal`.
+This works on Docker Desktop and, through the stack's `extra_hosts` entry,
+on Linux too. On Linux the server must also listen beyond loopback, or the
+container can't reach it: start Ollama with `OLLAMA_HOST=0.0.0.0`, turn on
+*Serve on Local Network* in LM Studio, and keep that port closed to your LAN
+in the firewall. With no Ollama running, the preset Ollama connection simply
+lists no models.
 
 **GPU.** Local chat models use the GPU through whatever serves them (Ollama,
 LM Studio …), so this stack needs nothing extra for that. Open WebUI's `-cuda`
@@ -126,12 +174,6 @@ services:
 
 Keep the `-cuda` suffix when you move to a new release's pin. Don't use the
 `-ollama` image: this stack already runs its own Ollama.
-
-For Claude use OWUI's native **Anthropic** connection type, not the
-OpenAI-compatible one: Anthropic's OpenAI-compat endpoint is evaluation-grade
-and drops prompt caching (about 10x the input cost on long RAG conversations
-with your own key). Native gives caching, thinking output and the full feature
-set.
 
 Not running this stack at all? Pair any local model with the hosted knowledge
 base instead: from your IDE via the **ChopChat Wizard** MCP
