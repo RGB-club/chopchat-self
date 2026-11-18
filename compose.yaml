@@ -130,7 +130,7 @@ services:
   # Not exposed to the host by default. If you must reach it from outside
   # (e.g. custom tooling), uncomment the ports block in an override file.
   qdrant:
-    image: qdrant/qdrant:${QDRANT_VERSION:-v1.19.0}
+    image: qdrant/qdrant:${QDRANT_VERSION:-v1.20.0}
     container_name: chopchat-qdrant
     restart: unless-stopped
     volumes:
