@@ -50,7 +50,8 @@ docker build -t ghcr.io/rgb-club/knowledge-base-sync-chopchat:v0.3 .
 | `PLATFORM` | yes | — | `td` (fixed by compose.yaml) |
 | `KNOWLEDGE_API_URL` | yes | — | website base URL serving `/api/knowledge/manifest` |
 | `KNOWLEDGE_API_KEY` | no | — | `nak_<platform>_…` key from the website. **Empty = anonymous bootstrap mode**: one pull per run (first install / manual checks), then idle — no automatic update cycle |
-| `MANAGED_INFERENCE_URL` | no | — | platform managed-inference edge base URL. Set it **and** turn on managed inference for `KNOWLEDGE_API_KEY` to have the agent install an OpenAI connection pointed at the edge (chat billed from prepaid credits). Empty = bring-your-own-model, no connection installed |
+| `MANAGED_INFERENCE_URL` | no | — | empty: follow the dashboard's per-key *managed inference* toggle (on → the agent installs an OpenAI connection to the edge the website names, chat billed from prepaid credits; off → it removes it). `off`: never install it. A URL: use that edge address instead (testing) |
+| `INFERENCE_CHECK_SECONDS` | no | `600` | how often the toggle is checked between the weekly knowledge cycles (min 60) |
 | `QDRANT_URL` | no | `http://qdrant:6333` | local Qdrant admin REST |
 | `OLLAMA_URL` | no | `http://ollama:11434` | local Ollama |
 | `KNOWLEDGE_EMBEDDING_MODEL` | no | `nomic-embed-text` | must match the manifest |

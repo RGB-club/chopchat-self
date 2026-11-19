@@ -66,8 +66,8 @@ Contributors chip is the only credit self-host produces.
      picker. LM Studio: add it under *Admin Settings → Connections*.
    - **A cloud provider with your own key** (OpenRouter, OpenAI, Anthropic …)
      — *Admin Settings → Connections*, values in the table below.
-   - **Our models with prepaid credits** — set `MANAGED_INFERENCE_URL`
-     (needs the account key from step 6).
+   - **Our models with prepaid credits** — turn on *managed inference* for
+     your key in the dashboard (needs the account key from step 6).
 4. **Wait for the first sync** — `docker compose logs -f knowledge-base-sync`. The first
    cycle downloads the full knowledge snapshot and may take a while depending
    on its size. The `knowledge-base-sync` health endpoint stays at `/healthz` inside the
@@ -134,13 +134,13 @@ the UI unless you script fresh installs; `.env.example` has the format.
 
 ### Our models with prepaid credits
 
-Set `MANAGED_INFERENCE_URL` in `.env` and turn on *managed inference* for
-your key in the dashboard (`.env.example` has the details). This needs
-`KNOWLEDGE_API_KEY`: the same `nak_td_…` key is the credential.
-`knowledge-base-sync` adds the connection next to any you made yourself.
-Remove the variable and run `docker compose up -d` and it removes that
-connection again, leaving yours alone. In this mode your prompts go to us
-and on to the model provider.
+Turn on *managed inference* for your key in the dashboard. This needs
+`KNOWLEDGE_API_KEY`: the same `nak_td_…` key is the credential. Within a few
+minutes `knowledge-base-sync` adds the connection to our models next to any
+you made yourself; turn the toggle off and it removes that connection again,
+leaving yours alone. No `.env` change or restart. `MANAGED_INFERENCE_URL=off`
+in `.env` keeps it out regardless of the toggle. In this mode your prompts go
+to us and on to the model provider.
 
 ### Model servers on this machine
 

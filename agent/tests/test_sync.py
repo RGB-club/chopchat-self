@@ -477,30 +477,84 @@ def test_account_banner_hidden_when_dashboard_url_blank(tmp_path, monkeypatch):
     assert owui.account_banner is None
 
 
-# ── Managed inference: the connection follows MANAGED_INFERENCE_URL ──────────
+# ── Managed inference: the connection follows the dashboard switch ───────────
 
-def test_managed_inference_connection_follows_the_env(tmp_path, monkeypatch):
+def _setting(monkeypatch, value):
+    """What the website answers for the key's managed-inference switch."""
+    from knowledge_base_sync.inference import InferenceSetting
+
+    answer = value if value is None else InferenceSetting(*value)
+    monkeypatch.setattr("knowledge_base_sync.sync.fetch_inference_setting",
+                        lambda **kwargs: answer, raising=True)
+
+
+def test_managed_inference_follows_the_dashboard_switch(tmp_path, monkeypatch):
     raw = make_manifest_raw()
     _gateway_get(monkeypatch, FILTER_SOURCE)
     key = make_config(tmp_path).knowledge_api_key
 
-    # Set: installed, and the URL is remembered.
+    # Switch on: installed at the address the website names, remembered.
+    _setting(monkeypatch, (True, "https://inference.example"))
     owui = FakeOpenWebUI()
-    cfg, state, sync = make_sync(
-        tmp_path, config=make_config(tmp_path, managed_inference_url="https://edge.test"),
-        raw=raw, openwebui=owui, monkeypatch=monkeypatch,
-    )
+    cfg, state, sync = make_sync(tmp_path, raw=raw, openwebui=owui, monkeypatch=monkeypatch)
+    sync.run_cycle()
+    assert owui.managed == ("https://inference.example", key)
+    assert state.get("managed_inference_url") == "https://inference.example"
+
+    # Switch off (between cycles): the connection this agent installed goes.
+    _setting(monkeypatch, (False, ""))
+    owui.managed = None
+    sync.ensure_managed_inference()
+    assert owui.managed_removed == ("https://inference.example", key)
+    assert state.get("managed_inference_url") == ""
+
+
+def test_managed_inference_keeps_the_connection_without_an_answer(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    _gateway_get(monkeypatch, FILTER_SOURCE)
+    owui = FakeOpenWebUI()
+    cfg, state, sync = make_sync(tmp_path, raw=raw, openwebui=owui, monkeypatch=monkeypatch)
+    state.save(managed_inference_url="https://inference.example")
+    _setting(monkeypatch, None)  # website unreachable
+    sync.ensure_managed_inference()
+    assert owui.managed is None and owui.managed_removed is None
+    assert state.get("managed_inference_url") == "https://inference.example"
+
+
+def test_managed_inference_url_overrides_the_address(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    _gateway_get(monkeypatch, FILTER_SOURCE)
+    key = make_config(tmp_path).knowledge_api_key
+    cfg_override = make_config(tmp_path, managed_inference_url="https://edge.test")
+
+    # Switch on: the override address wins over the website's.
+    _setting(monkeypatch, (True, "https://inference.example"))
+    owui = FakeOpenWebUI()
+    _, _, sync = make_sync(tmp_path, config=cfg_override, raw=raw, openwebui=owui, monkeypatch=monkeypatch)
     sync.run_cycle()
     assert owui.managed == ("https://edge.test", key)
-    assert state.get("managed_inference_url") == "https://edge.test"
 
-    # Unset again: the connection this agent installed is removed.
+    # An older website without the route: the explicit URL still installs.
+    _setting(monkeypatch, None)
     owui2 = FakeOpenWebUI()
-    cfg2, state2, sync2 = make_sync(
-        tmp_path, config=make_config(tmp_path, managed_inference_url=""),
-        raw=raw, openwebui=owui2, monkeypatch=monkeypatch,
+    _, state2, sync2 = make_sync(tmp_path, config=cfg_override, raw=raw, openwebui=owui2, monkeypatch=monkeypatch)
+    state2.save(managed_inference_url="")
+    sync2.ensure_managed_inference()
+    assert owui2.managed == ("https://edge.test", key)
+
+
+def test_managed_inference_off_removes_the_connection(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    _gateway_get(monkeypatch, FILTER_SOURCE)
+    key = make_config(tmp_path).knowledge_api_key
+    _setting(monkeypatch, (True, "https://inference.example"))
+    owui = FakeOpenWebUI()
+    _, state, sync = make_sync(
+        tmp_path, config=make_config(tmp_path, managed_inference_off=True),
+        raw=raw, openwebui=owui, monkeypatch=monkeypatch,
     )
-    sync2.run_cycle()
-    assert owui2.managed_removed == ("https://edge.test", key)
-    assert owui2.managed is None
-    assert state2.get("managed_inference_url") == ""
+    state.save(managed_inference_url="https://inference.example")
+    sync.run_cycle()
+    assert owui.managed is None
+    assert owui.managed_removed == ("https://inference.example", key)
+    assert state.get("managed_inference_url") == ""

@@ -23,6 +23,12 @@ against it for new options.
 
 ### Changed
 
+- **Managed inference follows the dashboard toggle.** Turning on *managed
+  inference* for your key is all it takes: knowledge-base-sync checks the
+  toggle every 10 minutes (`INFERENCE_CHECK_SECONDS`) and adds the connection
+  to `https://inference.chopchat.io`, or removes it when you turn the toggle
+  off. No `.env` setting needed; `MANAGED_INFERENCE_URL=off` opts out, a URL
+  overrides the address.
 - **Knowledge gateway + rerank service `v0.3.0`** (`GATEWAY_IMAGE`,
   `RERANK_IMAGE`):
   - Weak excerpts are dropped by a minimum rerank score (MiniLM 0.1, Jev

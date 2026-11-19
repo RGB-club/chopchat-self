@@ -14,6 +14,14 @@ _TEST_SIGNING = SigningKey.generate()
 TEST_VERIFY_KEY = _TEST_SIGNING.verify_key.encode().hex()
 
 
+@pytest.fixture(autouse=True)
+def _no_inference_setting(monkeypatch):
+    """No network: the website's managed-inference answer defaults to "none"
+    (tests that need one patch it again)."""
+    monkeypatch.setattr("knowledge_base_sync.sync.fetch_inference_setting",
+                        lambda **kwargs: None, raising=True)
+
+
 def make_config(tmp_path, **overrides) -> Config:
     defaults = dict(
         platform="td",

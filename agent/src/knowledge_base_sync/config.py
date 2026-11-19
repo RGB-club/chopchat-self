@@ -77,10 +77,14 @@ class Config:
     # Managed-site account dashboard (base URL, no trailing slash). Empty
     # disables the account banner the agent installs into OWUI.
     dashboard_url: str
-    # Managed-inference edge base URL (an OpenAI-compatible endpoint that
-    # authenticates with the account key). Empty → no inference connection is
-    # installed; the stack stays bring-your-own-model.
+    # Managed inference follows the dashboard's per-key switch (inference.py):
+    # on → the agent installs an OpenAI connection to the platform edge, off →
+    # it removes it. MANAGED_INFERENCE_URL only overrides the edge address
+    # (staging, a custom domain); "off" opts the stack out entirely.
     managed_inference_url: str = ""
+    managed_inference_off: bool = False
+    # How often the switch is checked between the weekly knowledge cycles.
+    inference_check_seconds: int = 600
 
     @property
     def bootstrap_mode(self) -> bool:
@@ -172,8 +176,18 @@ def load_config(env: dict | None = None) -> Config:
 
     gateway_url = (env.get("KNOWLEDGE_GATEWAY_URL") or "http://knowledge-gateway:8001").rstrip("/")
 
-    # Empty → disabled (no OWUI connection installed).
-    managed_inference_url = (env.get("MANAGED_INFERENCE_URL") or "").strip().rstrip("/")
+    # Empty (compose passes "" when .env has none) → follow the dashboard with
+    # the edge address the website names; "off" → never; a URL → that address.
+    managed_inference_raw = (env.get("MANAGED_INFERENCE_URL") or "").strip()
+    managed_inference_off = managed_inference_raw.lower() in ("off", "false", "0", "no", "none")
+    managed_inference_url = "" if managed_inference_off else managed_inference_raw.rstrip("/")
+
+    try:
+        inference_check = int(env.get("INFERENCE_CHECK_SECONDS") or "600")
+    except ValueError as exc:
+        raise ConfigError("INFERENCE_CHECK_SECONDS must be an integer") from exc
+    if inference_check < 60:
+        raise ConfigError("INFERENCE_CHECK_SECONDS must be >= 60")
 
     # Unset → the platform's managed dashboard; set (even to "") → as given, so
     # an operator can point at a custom domain or blank the banner entirely.
@@ -204,4 +218,6 @@ def load_config(env: dict | None = None) -> Config:
         knowledge_gateway_url=gateway_url,
         dashboard_url=dashboard_url,
         managed_inference_url=managed_inference_url,
+        managed_inference_off=managed_inference_off,
+        inference_check_seconds=inference_check,
     )

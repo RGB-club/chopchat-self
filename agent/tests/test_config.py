@@ -107,11 +107,25 @@ def test_dashboard_url_override_and_empty():
     assert load_config(base_env(DASHBOARD_URL="")).dashboard_url == ""
 
 
-def test_managed_inference_url_defaults_empty():
-    assert load_config(base_env()).managed_inference_url == ""
+def test_managed_inference_follows_the_dashboard_by_default():
+    cfg = load_config(base_env())
+    assert cfg.managed_inference_url == "" and cfg.managed_inference_off is False
+    assert load_config(base_env(MANAGED_INFERENCE_URL="")).managed_inference_off is False
+    assert cfg.inference_check_seconds == 600
 
 
 def test_managed_inference_url_is_parsed_and_normalized():
     cfg = load_config(base_env(MANAGED_INFERENCE_URL="https://edge.example/"))
     assert cfg.managed_inference_url == "https://edge.example"
+
+
+def test_managed_inference_can_be_switched_off():
+    cfg = load_config(base_env(MANAGED_INFERENCE_URL="off"))
+    assert cfg.managed_inference_off is True and cfg.managed_inference_url == ""
+
+
+def test_inference_check_interval_is_validated():
+    assert load_config(base_env(INFERENCE_CHECK_SECONDS="120")).inference_check_seconds == 120
+    with pytest.raises(ConfigError):
+        load_config(base_env(INFERENCE_CHECK_SECONDS="10"))
 

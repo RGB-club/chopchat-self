@@ -16,6 +16,7 @@ import requests
 
 from . import __version__
 from .config import Config
+from .inference import fetch_inference_setting
 from .manifest import Manifest, ManifestError, fetch_manifest, parse_manifest
 from .ollama import OllamaError, OllamaAdmin
 from .openwebui import OpenWebUIAdmin, OpenWebUIError
@@ -203,20 +204,45 @@ class KnowledgeSynchronizer:
         except OpenWebUIError as exc:
             logger.warning("owui: account banner failed (chat still works): %s", exc)
 
-    def ensure_managed_inference(self) -> None:
-        """Point chat at the platform's managed-inference edge, when configured.
+    def _wanted_inference_url(self) -> str | None:
+        """The edge address chat should be connected to: "" = none, None = no
+        answer (keep what is installed).
 
-        With MANAGED_INFERENCE_URL set and an account key (the credential the
-        edge authenticates) the connection is installed. With the URL unset (or
-        changed) the connection this agent installed earlier is removed, so
-        switching back to your own models leaves no dead connection and no
-        account key behind in Open WebUI. Connections you made yourself are
-        never touched. Best-effort: a failure leaves chat working on the
-        stack's own models.
+        The dashboard's per-key switch decides (inference.py); the address is
+        the website's, or MANAGED_INFERENCE_URL when that overrides it. An
+        older website without the route gives no answer: an explicit
+        MANAGED_INFERENCE_URL then keeps working as before (installed).
+        """
+        if self.cfg.managed_inference_off or not self.cfg.knowledge_api_key:
+            return ""
+        setting = fetch_inference_setting(
+            api_url=self.cfg.knowledge_api_url,
+            api_key=self.cfg.knowledge_api_key,
+            timeout=self.cfg.http_timeout,
+        )
+        if setting is None:
+            return self.cfg.managed_inference_url or None
+        if not setting.enabled:
+            return ""
+        return self.cfg.managed_inference_url or setting.url
+
+    def ensure_managed_inference(self) -> None:
+        """Keep chat's managed-inference connection in step with the dashboard.
+
+        Switch on (for this stack's account key): an OpenAI connection to the
+        platform edge is installed, authenticated with the account key. Switch
+        off, MANAGED_INFERENCE_URL=off, or no key: the connection this agent
+        installed is removed, so no dead connection and no account key stay
+        behind in Open WebUI. Connections you made yourself are never
+        touched. Runs every weekly cycle and every INFERENCE_CHECK_SECONDS in
+        between. Best-effort: a failure leaves chat working on the stack's own
+        models.
         """
         if self.openwebui is None:
             return
-        wanted = self.cfg.managed_inference_url
+        wanted = self._wanted_inference_url()
+        if wanted is None:
+            return  # no answer from the website: leave things as they are
         installed = self.state.get("managed_inference_url") or ""
         if not wanted:
             # Also covers a connection installed before the URL was
@@ -229,16 +255,9 @@ class KnowledgeSynchronizer:
             return
         if installed and installed != wanted:
             self.openwebui.remove_managed_inference_connection(installed)
-        if not self.cfg.knowledge_api_key:
-            logger.info(
-                "managed inference: MANAGED_INFERENCE_URL is set but "
-                "KNOWLEDGE_API_KEY is empty — skipping (the edge needs the "
-                "account key as the credential)."
-            )
-            return
         try:
             self.openwebui.ensure_managed_inference_connection(
-                self.cfg.managed_inference_url, self.cfg.knowledge_api_key
+                wanted, self.cfg.knowledge_api_key
             )
             if installed != wanted:
                 self.state.save(managed_inference_url=wanted)

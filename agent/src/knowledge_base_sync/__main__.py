@@ -56,6 +56,14 @@ def build_synchronizer(cfg: Config, state: StateStore) -> KnowledgeSynchronizer:
     return KnowledgeSynchronizer(cfg, state, qdrant, ollama, openwebui)
 
 
+def check_managed_inference(sync: KnowledgeSynchronizer) -> None:
+    """One between-cycles check of the managed-inference switch; never raises."""
+    try:
+        sync.ensure_managed_inference()
+    except Exception:  # noqa: BLE001 — the knowledge loop must keep running
+        logger.exception("managed inference check failed")
+
+
 def next_delay(consecutive_failures: int, cfg: Config, idle: bool = False) -> float:
     if idle:
         return float(BOOTSTRAP_IDLE_SECONDS)
@@ -155,11 +163,16 @@ def main() -> int:
 
         delay = next_delay(failures, cfg, idle=idle_bootstrap)
         logger.info("next cycle in %.0fs", delay)
-        # Interruptible sleep
-        for _ in range(int(delay)):
+        # Interruptible sleep. A registered stack also follows the dashboard's
+        # managed-inference switch in between (every INFERENCE_CHECK_SECONDS),
+        # so turning it on or off takes minutes, not a week.
+        follow_inference = bool(cfg.knowledge_api_key) and not cfg.managed_inference_off
+        for elapsed in range(1, int(delay) + 1):
             if stopping:
                 break
             time.sleep(1)
+            if follow_inference and elapsed % cfg.inference_check_seconds == 0:
+                check_managed_inference(sync)
 
     health.stop()
     logger.info("knowledge-base-sync stopped")
