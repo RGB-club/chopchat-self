@@ -46,7 +46,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ghcr.io/${{ github.repository_owner }}/knowledge-base-sync-chopchat
+          images: ghcr.io/rgb-club/knowledge-base-sync-chopchat
           tags: |
             type=raw,value=v0.3,enable=${{ github.event_name == 'release' || github.ref == 'refs/heads/main' }}
             type=raw,value=latest,enable=${{ github.event_name == 'release' }}
@@ -64,4 +64,4 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Sign knowledge-base-sync (keyless)
-        run: cosign sign --yes ghcr.io/${{ github.repository_owner }}/knowledge-base-sync-chopchat@${{ steps.build.outputs.digest }}
+        run: cosign sign --yes ghcr.io/rgb-club/knowledge-base-sync-chopchat@${{ steps.build.outputs.digest }}
