@@ -155,7 +155,7 @@ against it for new options.
 - **The knowledge agent was renamed** `kb-sync` → `knowledge-base-sync`. The
   compose service and container are now `knowledge-base-sync` /
   `chopchat-knowledge-base-sync`, the image is
-  `ghcr.io/justrtfm-ai/knowledge-base-sync-chopchat`, and the `.env` override
+  `ghcr.io/rgb-club/knowledge-base-sync-chopchat`, and the `.env` override
   is `KNOWLEDGE_BASE_SYNC_IMAGE` (the old `KB_SYNC_IMAGE` is ignored). The
   agent state volume is now `knowledge_base_sync_state`; the old
   `kb_sync_state` is left untouched and a new, empty volume starts, so the

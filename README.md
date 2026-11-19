@@ -25,7 +25,7 @@ key you re-check manually (restart the knowledge-base-sync container).
 │   qdrant      ollama (embedding)      rerank (local models)       │ │
 └──────────────────────────────────────────────────────┼───────────┼─┘
                                                        │           │
-                            justrtfm hosted infra ─────┘           │
+                            RGB Club hosted infra ─────┘           │
               (Railway: Qdrant → publisher → storage bucket) ──────┘
 ```
 
@@ -253,7 +253,7 @@ editor assistant.
   your `nak_td_…` API key (free account required; metered — see
   [docs/api-key.md](docs/api-key.md)).
 - **Installable stdio client** — for clients without remote-MCP support:
-  [justrtfm-ai/chopchat-wizard](https://github.com/justrtfm-ai/chopchat-wizard)
+  [RGB-club/chopchat-wizard](https://github.com/RGB-club/chopchat-wizard)
   (`uvx chopchat-wizard` with your `nak_td_…` key in `CHOPCHAT_API_KEY`) —
   same key, same account. For a local stack set
   `CHOPCHAT_GATEWAY_URL=http://127.0.0.1:8001` and pass `--local` with no key:

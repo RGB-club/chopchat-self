@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "knowledge-base-sync"
 version = "0.2.0"
-description = "Self-host knowledge snapshot synchroniser for the justrtfm-ai stack"
+description = "Self-host knowledge snapshot synchroniser for the RGB Club self-host stack"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"

@@ -67,7 +67,7 @@ you issue a new key.
 
 - Snapshot pulls (`knowledge-base-sync`) and the **Wizard** — the knowledge-only MCP for
   IDE agents. The hosted Wizard (`https://knowledge.chopchat.io/mcp`) and the
-  [chopchat-wizard](https://github.com/justrtfm-ai/chopchat-wizard) stdio tool
+  [chopchat-wizard](https://github.com/RGB-club/chopchat-wizard) stdio tool
   use the same account system and the same key; queries are metered per account.
 - Self-hosted Wizard queries hit your **local** Qdrant (the snapshots you
   already pulled) — no hosted access at query time, nothing metered. Your

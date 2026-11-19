@@ -189,7 +189,7 @@ services:
   # decision on, which is also what keeps a hosted-style "skip this turn"
   # behaviour (and its budget savings) working here.
   knowledge-base-sync:
-    image: ${KNOWLEDGE_BASE_SYNC_IMAGE:-ghcr.io/justrtfm-ai/knowledge-base-sync-chopchat:v0.3}
+    image: ${KNOWLEDGE_BASE_SYNC_IMAGE:-ghcr.io/rgb-club/knowledge-base-sync-chopchat:v0.3}
     container_name: chopchat-knowledge-base-sync
     restart: unless-stopped
     environment:
@@ -246,7 +246,7 @@ services:
   # Ports stay on loopback: IDE clients run on this machine, so there is no
   # reason to expose the gateway to the LAN.
   knowledge-gateway:
-    image: ${GATEWAY_IMAGE:-ghcr.io/justrtfm-ai/knowledge-gateway:v0.3.0}
+    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.0}
     container_name: chopchat-knowledge-gateway
     restart: unless-stopped
     environment:
@@ -322,7 +322,7 @@ services:
   # add qwen3_reranker_4b. Small hosts can stop it and set
   # KNOWLEDGE_RERANK_PROVIDER=none.
   rerank:
-    image: ${RERANK_IMAGE:-ghcr.io/justrtfm-ai/rerank-service:v0.3.0}
+    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.0}
     container_name: chopchat-rerank
     restart: unless-stopped
     environment:

@@ -1,6 +1,6 @@
 """Knowledge manifest client and parsing.
 
-Manifest shape (produced by the justrtfm publisher, relayed by the website):
+Manifest shape (produced by the RGB Club publisher, relayed by the website):
 
     {
       "payload": {
