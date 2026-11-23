@@ -208,6 +208,10 @@ services:
       KNOWLEDGE_EMBEDDING_MODEL: "${KNOWLEDGE_EMBEDDING_MODEL:-nomic-embed-text}"
       MANIFEST_VERIFY_KEY:      "${MANIFEST_VERIFY_KEY:-}"
       SYNC_INTERVAL_SECONDS:    "${SYNC_INTERVAL_SECONDS:-604800}"
+      # Unset → the website dashboard; set to empty in .env → no banner.
+      DASHBOARD_URL:            "${DASHBOARD_URL-https://chopchat.io}"
+      KNOWLEDGE_DOWNLOAD_HOSTS: "${KNOWLEDGE_DOWNLOAD_HOSTS:-}"
+      RECOVER_MODE:             "${RECOVER_MODE:-agent}"
       STATE_DIR:                "/data"
       HEALTH_PORT:              "8080"
       # ── OWUI filter: installed from the gateway that serves retrieval ────
@@ -246,7 +250,7 @@ services:
   # Ports stay on loopback: IDE clients run on this machine, so there is no
   # reason to expose the gateway to the LAN.
   knowledge-gateway:
-    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.0}
+    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.1}
     container_name: chopchat-knowledge-gateway
     restart: unless-stopped
     environment:
@@ -322,7 +326,7 @@ services:
   # add qwen3_reranker_4b. Small hosts can stop it and set
   # KNOWLEDGE_RERANK_PROVIDER=none.
   rerank:
-    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.0}
+    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.1}
     container_name: chopchat-rerank
     restart: unless-stopped
     environment:

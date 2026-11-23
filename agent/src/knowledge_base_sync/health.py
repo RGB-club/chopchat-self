@@ -14,6 +14,7 @@ class StatusTracker:
     """Thread-safe status snapshot shared between the sync loop and the health server."""
 
     def __init__(self, agent_version: str | None = None):
+        self._lock = threading.Lock()
         self._status: dict = {
             "status": "starting",
             "agent_version": agent_version,

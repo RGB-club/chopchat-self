@@ -19,9 +19,9 @@ Every stack release declares what it was tested against. Current release
 
 | Component | Pinned in | Version | Notes |
 |---|---|---|---|
-| knowledge-base-sync (agent) | `.env` / `compose.yaml` | `v0.3.3` | enforces the manifest's stack floors |
-| knowledge-gateway | `.env` / `compose.yaml` | `v0.3.x` | serves the OWUI filter + `X-Gateway-Version` |
-| rerank-service | `.env` / `compose.yaml` | `v0.3.x` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
+| knowledge-base-sync (agent) | `.env` / `compose.yaml` | `v0.3.4` | enforces the manifest's stack floors |
+| knowledge-gateway | `.env` / `compose.yaml` | `v0.3.1` | serves the OWUI filter + `X-Gateway-Version` |
+| rerank-service | `.env` / `compose.yaml` | `v0.3.1` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
 | open-webui | `.env` (`OPENWEBUI_VERSION`) | `v0.13.3` | **tested** tag; expected range `v0.13.x` |
 | qdrant | `.env` | `v1.20.0` | must be at or above the hosted Qdrant the snapshots come from (1.20.0 since 2026-11-18); a `.env` that still says `v1.19.0` overrides this default — change it there |
 | ollama | `.env` | `0.12.6` | embeddings only — its model must match the snapshots |
@@ -120,7 +120,7 @@ the same:
 docker compose exec knowledge-base-sync python - <<'PY'
 import json, urllib.request
 print(json.load(urllib.request.urlopen("http://localhost:8080/healthz")))
-# {"status": "up_to_date", "agent_version": "0.3.3",
+# {"status": "up_to_date", "agent_version": "0.3.4",
 #  "applied_version": "2026-09-06T04:00:00Z", "stack_update": {...} | null, ...}
 PY
 ```

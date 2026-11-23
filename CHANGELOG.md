@@ -21,6 +21,20 @@ against it for new options.
   at it to opt in; above 50 end users Open WebUI's licence requires its stock
   identity or an enterprise licence. See [docs/theme.md](docs/theme.md).
 
+### Fixed
+
+- **knowledge-base-sync `0.3.4`** (same `v0.3` image tag): the agent crashed
+  after every sync cycle and restarted, and its `/healthz` endpoint failed, so
+  the container reported unhealthy. In anonymous mode each restart re-fetched
+  the manifest and could use up the weekly anonymous limit (`429`).
+- `DASHBOARD_URL`, `KNOWLEDGE_DOWNLOAD_HOSTS` and `RECOVER_MODE` in `.env`
+  now reach knowledge-base-sync. Before, the container never saw them, so
+  blanking `DASHBOARD_URL` did not hide the account banner and the download
+  host allowlist was not applied.
+- The gateway and rerank images are now published under `ghcr.io/rgb-club`
+  (`v0.3.1`); the `v0.3.0` pins pointed at images that were never published
+  there.
+
 ### Changed
 
 - **Managed inference follows the dashboard toggle.** Turning on *managed

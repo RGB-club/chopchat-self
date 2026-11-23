@@ -61,7 +61,9 @@ docker build -t ghcr.io/rgb-club/knowledge-base-sync-chopchat:v0.3 .
 | `MANIFEST_VERIFY_KEY` | no | built-in platform key | Ed25519 public key(s), hex, comma-separated; overrides the built-in key. Signatures are always verified |
 | `SYNC_INTERVAL_SECONDS` | no | `604800` | seconds between cycles (weekly by design) |
 | `SYNC_JITTER_SECONDS` | no | `600` | random jitter added to interval |
-| `RECOVER_MODE` | no | `server` | `server` = Qdrant fetches from URL; `agent` = download + upload |
+| `RECOVER_MODE` | no | `agent` | `agent` = download + verify + upload (safest); `server` = Qdrant fetches the URL itself |
+| `KNOWLEDGE_DOWNLOAD_HOSTS` | no | — | comma-separated allowlist of snapshot download hosts (HTTPS, no redirects or private targets either way) |
+| `DASHBOARD_URL` | no | platform website | where the OWUI account banner links; empty hides the banner |
 | `STATE_DIR` | no | `/data` | state file directory |
 | `HEALTH_PORT` | no | `8080` | `/healthz` port (0 = off) |
 
