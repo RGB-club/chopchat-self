@@ -22,7 +22,7 @@ Every stack release declares what it was tested against. Current release
 | knowledge-base-sync (agent) | `.env` / `compose.yaml` | `v0.3.4` | enforces the manifest's stack floors |
 | knowledge-gateway | `.env` / `compose.yaml` | `v0.3.1` | serves the OWUI filter + `X-Gateway-Version` |
 | rerank-service | `.env` / `compose.yaml` | `v0.3.1` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
-| open-webui | `.env` (`OPENWEBUI_VERSION`) | `v0.13.3` | **tested** tag; expected range `v0.13.x` |
+| open-webui | `.env` (`OPENWEBUI_VERSION`) | `v0.13.3` | **tested** tag. Do not go ahead to 0.13.4 or later yet: they removed the per-user connections the ChopChat plugin uses on a self-hosted chat (its tools, Files, Claude) |
 | qdrant | `.env` | `v1.20.0` | must be at or above the hosted Qdrant the snapshots come from (1.20.0 since 2026-11-18); a `.env` that still says `v1.19.0` overrides this default — change it there |
 | ollama | `.env` | `0.12.6` | embeddings only — its model must match the snapshots |
 | postgres (studio) | `compose.yaml` | `16.10-alpine` | |

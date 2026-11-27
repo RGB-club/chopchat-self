@@ -158,7 +158,15 @@ preferences folder (`print(app.preferencesFolder)` in the Textport). In the
 plugin, **Files** (the chat reads and edits your project) and **Claude**
 (your own signed-in Claude Code as the model) work fully self-hosted.
 **Remote** (reaching this PC from your phone) needs the hosted relay and is
-hidden here.
+hidden here. If you need it on your own server, Open WebUI's **Tether**
+desktop app connects a computer to your Open WebUI from any device; note that
+Tether is under the Open WebUI Enterprise License, so commercial use needs a
+licence from Open WebUI.
+
+The plugin's tools, Files and Claude reach this chat from the page itself
+(Open WebUI's per-user connections). Open WebUI **0.13.4 removed those**, so
+keep `OPENWEBUI_VERSION` at the tested pin (see
+[docs/upgrades.md](docs/upgrades.md)) until a stack release says otherwise.
 
 ### The Wizard: knowledge in your IDE
 
