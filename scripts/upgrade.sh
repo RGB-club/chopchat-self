@@ -18,6 +18,7 @@
 # Usage:   ./scripts/upgrade.sh            # interactive update
 #          ./scripts/upgrade.sh --dry-run  # show the plan, change nothing
 #          ./scripts/upgrade.sh --no-pull  # skip git pull (you pulled already)
+#          ./scripts/upgrade.sh --fix-pins # comment out stale version pins in .env without asking
 #
 # Rollback: git checkout <previous tag> && ./scripts/upgrade.sh --no-pull
 # (see docs/upgrades.md — the stack, not the knowledge data, rolls back).
@@ -28,10 +29,12 @@ cd "$(dirname "$0")/.."
 
 DRY_RUN=0
 DO_PULL=1
+FIX_PINS=0
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY_RUN=1 ;;
     --no-pull) DO_PULL=0 ;;
+    --fix-pins) FIX_PINS=1 ;;
     *) echo "unknown flag: $arg" >&2; exit 2 ;;
   esac
 done
@@ -103,6 +106,41 @@ if [ "$DO_PULL" = "1" ]; then
   else
     warn "not a git checkout — update compose.yaml / .env.example manually,"
     warn "or re-clone the release you want."
+  fi
+fi
+
+# ── 3b. version pins in .env — they override the release ────────────────────
+# compose.yaml carries each image version as ${VAR:-default}. A VAR left in
+# .env (older .env.example files set them all) wins over the new default, so
+# the stack would update its code but keep old images: e.g. a gateway that
+# cannot serve the plugin window's connections. Found and offered here.
+PIN_VARS="GATEWAY_IMAGE RERANK_IMAGE KNOWLEDGE_BASE_SYNC_IMAGE OPENWEBUI_IMAGE RELAY_IMAGE QDRANT_VERSION OLLAMA_VERSION GATEWAY_VERSION"
+stale=""
+for var in $PIN_VARS; do
+  have=$(sed -n "s/^${var}=//p" .env | tail -n 1 | tr -d '\r"'"'")
+  [ -n "$have" ] || continue
+  want=$(sed -n "s/.*\${${var}:-\([^}]*\)}.*/\1/p" compose.yaml | head -n 1)
+  if [ -n "$want" ] && [ "$have" != "$want" ]; then
+    stale="$stale $var"
+    warn "$var=$have in .env overrides this release's $want"
+  fi
+done
+grep -q '^OPENWEBUI_VERSION=' .env && { stale="$stale OPENWEBUI_VERSION"; warn "OPENWEBUI_VERSION in .env is no longer used (Open WebUI comes from compose.yaml)"; }
+if [ -n "$stale" ]; then
+  if [ "$DRY_RUN" = "1" ]; then
+    echo "would offer to comment out:$stale"
+  elif [ "$FIX_PINS" = "1" ] || [ -t 0 ]; then
+    answer=y
+    [ "$FIX_PINS" = "1" ] || read -r -p "Comment these out in .env so this release's versions apply? (a pin you set on purpose: answer n) [Y/n] " answer
+    case "$answer" in
+      n|N) warn "keeping your pins — this stack keeps the images they name" ;;
+      *)
+        cp .env ".env.bak-$(date +%Y%m%d-%H%M%S)"
+        for var in $stale; do sed -i.tmp "s/^${var}=/# ${var}=/" .env && rm -f .env.tmp; done
+        say "pins commented out (backup: .env.bak-*)" ;;
+    esac
+  else
+    warn "not interactive: pins kept. Run with --fix-pins, or comment them out in .env (see .env.example)."
   fi
 fi
 

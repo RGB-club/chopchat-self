@@ -350,10 +350,10 @@ services:
       KNOWLEDGE_DEFAULT_COLLECTION: "td_knowledge"
       KNOWLEDGE_ALLOW_ANONYMOUS:   "${KNOWLEDGE_ALLOW_ANONYMOUS:-1}"
       KNOWLEDGE_ANONYMOUS_DAILY_QUOTA: "${KNOWLEDGE_ANONYMOUS_DAILY_QUOTA:-0}"
-      # Optional: this image's version string — reported by /health and the
+      # This image's version string — reported by /health and the
       # X-Gateway-Version header, where knowledge-base-sync reads it to enforce the
-      # manifest's min_gateway_version floor. Empty → "dev" (gateway default).
-      GATEWAY_VERSION:             "${GATEWAY_VERSION:-}"
+      # manifest's min_gateway_version floor. Bump it with the image tag above.
+      GATEWAY_VERSION:             "${GATEWAY_VERSION:-0.3.3}"
       # Attribution writes here and NEVER leaves the box: this image carries
       # no website bridge by default, so local reads pay nobody — the
       # Contributors chip is the only credit self-host produces.

@@ -10,7 +10,7 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
-## [0.4.0] — unreleased
+## [0.4.0] — 2026-11-30
 
 ### Added
 
@@ -221,6 +221,14 @@ against it for new options.
 
 ### Upgrade notes
 
+- **Version pins in your `.env` hold the stack back.** Older `.env.example`
+  files set `GATEWAY_IMAGE`, `RERANK_IMAGE`, `GATEWAY_VERSION`,
+  `KNOWLEDGE_BASE_SYNC_IMAGE`, `QDRANT_VERSION` and `OLLAMA_VERSION`, and a
+  value in `.env` wins over `compose.yaml`: your stack would keep the old
+  gateway, which cannot serve the plugin window's connections. `upgrade.sh`
+  now lists such pins and offers to comment them out (`--fix-pins` without
+  asking); `.env.example` sets none any more. By hand: comment those lines
+  out, and delete `OPENWEBUI_VERSION`.
 - **The knowledge agent was renamed** `kb-sync` → `knowledge-base-sync`. The
   compose service and container are now `knowledge-base-sync` /
   `chopchat-knowledge-base-sync`, the image is

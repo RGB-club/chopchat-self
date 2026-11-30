@@ -37,8 +37,8 @@ the default stack and is open while it has no API keys.
 | Manifest checks, per key | 10 per key per week (the agent checks weekly by design) |
 | Manifest checks, anonymous | 8 per IP per week (bootstrap + manual checks) |
 | Snapshot downloads | a few per key/week (presigned URL comes with each manifest) |
-| Hosted knowledge reads (Wizard / MCP / REST), free plan | 5 per day |
-| Hosted knowledge reads, paid plans | unlimited — the 5/day cap is free-plan only |
+| Hosted knowledge reads (Wizard / MCP / REST), free plan | 7 per day |
+| Hosted knowledge reads, paid plans | unlimited — the 7/day cap is free-plan only |
 | Local (self-host) knowledge reads | unmetered — nothing leaves your box |
 
 The daily knowledge-quota covers **reads**, not chat turns: a query the

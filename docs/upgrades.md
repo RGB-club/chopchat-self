@@ -59,8 +59,15 @@ identically.
    required variable fails here, before a half-applied rollout.
 2. **Studio reminder** — with `.env.studio` present it reminds you to back up
    the Postgres/Qdrant volumes (OWUI majors run their own migrations).
-3. **Repo pull** — `git pull --ff-only`. The pins in `compose.yaml`/`.env`
-   *are* the release; images follow.
+3. **Repo pull** — `git pull --ff-only`. The versions in `compose.yaml` *are*
+   the release; images follow.
+   **Version pins in `.env`** (`GATEWAY_IMAGE`, `RERANK_IMAGE`,
+   `OPENWEBUI_IMAGE`, `RELAY_IMAGE`, `KNOWLEDGE_BASE_SYNC_IMAGE`,
+   `QDRANT_VERSION`, `OLLAMA_VERSION`, `GATEWAY_VERSION`) override the
+   release and survive every update. The script lists each one that differs
+   from the new release and offers to comment it out (backup
+   `.env.bak-<time>`); `--fix-pins` does that without asking. Keep a pin only
+   on purpose, e.g. a digest you verified.
 4. **`docker compose pull` + `up -d --remove-orphans`** — only changed
    containers recreated, and containers for renamed or removed services
    (e.g. `kb-sync` → `knowledge-base-sync` in 0.4.0) are retired; volumes
