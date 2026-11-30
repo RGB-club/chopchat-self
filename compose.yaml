@@ -452,7 +452,7 @@ services:
       - stack
 
   valkey:
-    image: valkey/valkey:8.1.3-alpine
+    image: valkey/valkey:9.2.1-alpine
     container_name: chopchat-valkey
     restart: unless-stopped
     profiles: ["studio"]
