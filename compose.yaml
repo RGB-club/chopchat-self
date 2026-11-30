@@ -393,6 +393,19 @@ services:
       KNOWLEDGE_REQUERY_FALLBACK:  "${KNOWLEDGE_REQUERY_FALLBACK:-heuristic}"
       REQUERY_SKIP_THRESHOLD:      "${REQUERY_SKIP_THRESHOLD:-0.70}"
       KNOWLEDGE_ACCOUNT_REQUERY_PROVIDERS: "${KNOWLEDGE_ACCOUNT_REQUERY_PROVIDERS:-jev_noul}"
+      # ── Multi-part questions: one search per part ─────────────────────
+      # heuristic (default) = rules, no model, nothing leaves the stack.
+      # llm = rules first, then YOUR OpenAI-compatible chat endpoint for the
+      # messages the rules cannot split (a small cheap model is enough;
+      # examples in .env.example). A failed/slow call falls back to the
+      # rules. none = off.
+      KNOWLEDGE_QUERY_SPLIT:       "${KNOWLEDGE_QUERY_SPLIT:-heuristic}"
+      KNOWLEDGE_QUERY_SPLIT_MAX:   "${KNOWLEDGE_QUERY_SPLIT_MAX:-4}"
+      QUERY_SPLIT_LLM_BASE_URL:    "${QUERY_SPLIT_LLM_BASE_URL:-}"
+      QUERY_SPLIT_LLM_API_KEY:     "${QUERY_SPLIT_LLM_API_KEY:-}"
+      QUERY_SPLIT_LLM_MODEL:       "${QUERY_SPLIT_LLM_MODEL:-}"
+      QUERY_SPLIT_LLM_TIMEOUT:     "${QUERY_SPLIT_LLM_TIMEOUT:-8}"
+      QUERY_SPLIT_LLM_EXTRA_BODY:  '${QUERY_SPLIT_LLM_EXTRA_BODY:-}'
       KNOWLEDGE_MAX_CONCURRENT_PER_ACCOUNT: "${KNOWLEDGE_MAX_CONCURRENT_PER_ACCOUNT:-3}"
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-8001}:8001"
