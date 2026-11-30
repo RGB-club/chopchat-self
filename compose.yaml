@@ -6,6 +6,9 @@
 #                                     service runs: hybrid search, reranking,
 #                                     requery decisions and the Contributors
 #                                     chip all work out of the box
+#   + relay                        ← the plugin's chat window reaches this PC
+#                                     (TDMCP, Files, coding agents, local
+#                                     models) the way the hosted chat does
 #
 # Scaled variant (studios):
 #   docker compose --profile studio up -d
@@ -22,7 +25,11 @@ services:
 
   # ── Open WebUI (chat + RAG orchestration) ─────────────────────────────────
   open-webui:
-    image: ghcr.io/open-webui/open-webui:${OPENWEBUI_VERSION:-v0.13.3}
+    # Open WebUI with our backend patches (coding agents as chat models,
+    # complete user erasure) and no change to its branding or interface: the
+    # same server code the hosted chat runs. Built from the pinned upstream
+    # release (the version is in the tag); signed (docs/verify-images.md).
+    image: ${OPENWEBUI_IMAGE:-ghcr.io/rgb-club/chopchat-owui:v0.13.5-1}
     container_name: chopchat-open-webui
     restart: unless-stopped
     ports:
@@ -50,13 +57,6 @@ services:
         {"title": ["Find what's eating my frames", "an ordered perf checklist"], "content": "My TouchDesigner project drops below its target frame rate. Give me an ordered checklist: what to look at first in the Performance Monitor, and how to tell CPU cook time apart from GPU load, oversized TOP resolutions and per-frame Python."},
         {"title": ["Review my open project", "via the live plugin"], "content": "Inspect the project I have open: list any errors and warnings, operators that cook every frame without needing to, and the one change that would simplify it most. Name each operator by its path."}]
 
-      # ── Plugin tools: the chat plugin registers TDMCP and the device
-      # simulator as per-user tool servers that run in the
-      # browser. Non-admins need this permission or OWUI drops the setting;
-      # the Integrations tab lets users see and remove those entries.
-      # (First boot only — an existing database keeps its saved permissions.)
-      USER_PERMISSIONS_FEATURES_DIRECT_TOOL_SERVERS: "true"
-      ENABLE_DIRECT_INTEGRATIONS: "true"
 
       # ── Chat models: Ollama on this machine ─────────────────────────────
       # Open WebUI's Ollama connection is for YOUR chat models, so it points
@@ -159,8 +159,10 @@ services:
   # ── Ollama init (one-shot: pull the embedding model) ───────────────────────
   # The RAG embedding model must exist inside the ollama container before the
   # first question or the first snapshot install. This one-shot sidecar waits
-  # for the ollama server, pulls the model (a no-op when already present) and
-  # exits; open-webui + knowledge-base-sync start once it is done.
+  # for the ollama server, pulls the model unless it is already there, and
+  # exits; open-webui + knowledge-base-sync start once it is done. A model that
+  # is present is never pulled again, so the stack also restarts without
+  # internet (a pull asks the registry even when nothing changed).
   ollama-init:
     image: ollama/ollama:${OLLAMA_VERSION:-0.12.6}   # same image = has the CLI
     container_name: chopchat-ollama-init
@@ -177,6 +179,9 @@ services:
           i=$$((i+1)); if [ $$i -ge 60 ]; then echo "ollama-init: ollama server unreachable after 5 min" >&2; exit 1; fi
           sleep 5
         done
+        if ollama show "$$OLLAMA_INIT_MODEL" >/dev/null 2>&1; then
+          echo "ollama-init: embedding model present: $$OLLAMA_INIT_MODEL"; exit 0
+        fi
         i=0; until ollama pull "$$OLLAMA_INIT_MODEL"; do
           i=$$((i+1)); if [ $$i -ge 5 ]; then echo "ollama-init: could not pull $$OLLAMA_INIT_MODEL (registry unreachable?)" >&2; exit 1; fi
           sleep 30
@@ -224,8 +229,14 @@ services:
       HEALTH_PORT:              "8080"
       # ── OWUI filter: installed from the gateway that serves retrieval ────
       KNOWLEDGE_GATEWAY_URL:    "http://knowledge-gateway:8001"
+      # ── The plugin window's connections ("This PC") through the relay ────
+      # The gateway serves the connections the hosted chat uses; this agent
+      # points them at the relay below with the generated key.
+      RELAY_OWUI_URL:           "http://relay:8081"
+      RELAY_OWUI_KEY_FILE:      "/keys/relay-owui.key"
     volumes:
       - knowledge_base_sync_state:/data
+      - relay_keys:/keys:ro
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8080/healthz')\""]
       interval: 60s
@@ -241,6 +252,73 @@ services:
         condition: service_started
       knowledge-gateway:
         condition: service_healthy
+      relay-key:
+        condition: service_completed_successfully
+    networks:
+      - stack
+
+  # ── Relay key (one-shot: a random key, generated once) ─────────────────────
+  # Open WebUI authenticates to the relay with it (the window's connections,
+  # installed by knowledge-base-sync). Kept in the relay_keys volume; nothing
+  # to put in .env. A new key: docker compose down, then
+  # docker volume rm chopchat_relay_keys.
+  relay-key:
+    image: ${RELAY_IMAGE:-ghcr.io/rgb-club/chopchat-relay:v0.1.1}
+    container_name: chopchat-relay-key
+    restart: "no"
+    user: "0"
+    entrypoint: ["python", "-c"]
+    command:
+      - |
+        import os, secrets
+        path = "/keys/relay-owui.key"
+        if not os.path.exists(path) or not open(path).read().strip():
+            with open(path, "w") as f:
+                f.write(secrets.token_urlsafe(32) + "\n")
+            print("relay-key: generated")
+        else:
+            print("relay-key: kept")
+        os.chmod(path, 0o644)
+    volumes:
+      - relay_keys:/keys
+    networks:
+      - stack
+
+  # ── Relay (local mode): the plugin's chat window ↔ this PC ─────────────────
+  # The same relay the hosted chat uses, without the website: the plugin
+  # links this PC here (POST /link, with the chat sign-in), its agent connects
+  # out to ws://127.0.0.1:8090/agent, and Open WebUI's "This PC" connections
+  # (TDMCP, Simulator, Files, coding agents, the PC's own models) go through
+  # it. Every call is proven by the PC to come from its own chat window.
+  # Remote from a phone is not part of local mode. Public port on loopback
+  # only; the private port (8081, Open WebUI) is never published.
+  relay:
+    image: ${RELAY_IMAGE:-ghcr.io/rgb-club/chopchat-relay:v0.1.1}
+    container_name: chopchat-relay
+    restart: unless-stopped
+    environment:
+      RELAY_MODE:           "local"
+      PORT:                 "8080"
+      RELAY_PRIVATE_PORT:   "8081"
+      OWUI_INTERNAL_URL:    "http://open-webui:8080"
+      RELAY_OWUI_KEYS_FILE: "/keys/relay-owui.key"
+      RELAY_PUBLIC_URL:     "ws://127.0.0.1:${RELAY_PORT:-8090}/agent"
+      RELAY_CHAT_ORIGINS:   "http://localhost:${WEBUI_PORT:-3100},http://127.0.0.1:${WEBUI_PORT:-3100}"
+      RELAY_STATE_DIR:      "/data"
+    ports:
+      - "127.0.0.1:${RELAY_PORT:-8090}:8080"
+    volumes:
+      - relay_keys:/keys:ro
+      - relay_state:/data
+    depends_on:
+      relay-key:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     networks:
       - stack
 
@@ -258,7 +336,7 @@ services:
   # Ports stay on loopback: IDE clients run on this machine, so there is no
   # reason to expose the gateway to the LAN.
   knowledge-gateway:
-    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.1}
+    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.2}
     container_name: chopchat-knowledge-gateway
     restart: unless-stopped
     environment:
@@ -334,7 +412,7 @@ services:
   # add qwen3_reranker_4b. Small hosts can stop it and set
   # KNOWLEDGE_RERANK_PROVIDER=none.
   rerank:
-    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.1}
+    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.2}
     container_name: chopchat-rerank
     restart: unless-stopped
     environment:
@@ -401,6 +479,8 @@ volumes:
   knowledge_base_sync_state:  # agent state (applied version, last check)
   hf_cache:       # rerank service model weights
   gateway_state:  # local attribution ledger (sqlite) — never leaves the box
+  relay_keys:     # the generated key Open WebUI uses with the relay
+  relay_state:    # linked PCs (relay local mode)
   postgres_data:  # studio profile: OWUI primary DB
   valkey_data:    # studio profile: sessions/token revocation/websockets
 

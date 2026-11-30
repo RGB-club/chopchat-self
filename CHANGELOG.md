@@ -14,15 +14,24 @@ against it for new options.
 
 ### Added
 
+- **The ChopChat plugin's chat window works fully self-hosted.** A new
+  `relay` service (the relay the hosted chat uses, in local mode: no website)
+  connects the plugin's chat window on this PC to Open WebUI: TDMCP, Files,
+  coding agents (Claude Code, Codex, GitHub Copilot as chat models) and the
+  PC's own models. The plugin links this PC once, with your chat sign-in
+  (`CHOPCHAT_LINK_URL` in its `.env`, plugin 0.6.1 or newer); every call is
+  proven by the plugin to come from its own chat window. `relay-key`
+  generates the key Open WebUI uses with the relay on first start: nothing to
+  set. knowledge-base-sync `0.3.7` installs the window's connections from the
+  gateway (`/v1/owui/window-connections`), exactly as the hosted chat has
+  them. Port `8090` on `127.0.0.1` (`RELAY_PORT`). Remote from a phone stays
+  part of the hosted chat.
 - **Optional chat skin.** `branding/custom-brand.css.example` holds the
   website's dark neutrals and brand accent (send button, toggles, links, focus
   rings). It is **not applied** — the stack keeps Open WebUI's stock identity
   (name, colours, logo). Copy it to your own file and point `OWUI_CUSTOM_CSS`
   at it to opt in; above 50 end users Open WebUI's licence requires its stock
   identity or an enterprise licence. See [docs/theme.md](docs/theme.md).
-
-### Added
-
 - **knowledge-base-sync `0.3.6`**: installs the plugin chat window's
   connections ("This PC": the machine, TDMCP and Simulator MCP connections,
   the PC's own models) pointing at the stack's relay, when `RELAY_OWUI_URL`
@@ -33,6 +42,11 @@ against it for new options.
 
 ### Fixed
 
+- **The stack restarts without internet.** `ollama-init` pulled the embedding
+  model on every start, and a pull asks the registry even when the model is
+  there: offline it failed after two minutes and Open WebUI and
+  knowledge-base-sync never started. A model that is present is no longer
+  pulled.
 - **knowledge-base-sync `0.3.5`** (same `v0.3` image tag). Three bugs kept a
   fresh install from getting the knowledge into chat:
   - the alias swap used action names Qdrant does not accept, so a new
@@ -89,10 +103,16 @@ against it for new options.
   - The rerank service loads its model at startup, so the first question
     after a restart is no longer slow or unranked.
 
-- **Open WebUI `v0.11.3` → `v0.13.3`** (tested pin; expected range `v0.13.x`).
-  Brings two-factor sign-in and shared chats with replies (0.12), tabs and
-  terminals, MCP Apps, comments and a notification inbox, agents/automations
-  (0.13), and the security fixes released across 0.12.4/0.12.5/0.13.0/0.13.1.
+- **Open WebUI `v0.11.3` → `v0.13.5`**, now as
+  `ghcr.io/rgb-club/chopchat-owui:v0.13.5-1`: the upstream release plus our
+  backend patches (coding agents as chat models in the plugin's window,
+  complete account deletion), with Open WebUI's branding and interface
+  unchanged; the same server code the hosted chat runs. `OPENWEBUI_IMAGE`
+  overrides it (`OPENWEBUI_VERSION` is no longer used). Brings two-factor
+  sign-in and shared chats with replies (0.12), tabs and terminals, MCP Apps,
+  comments and a notification inbox, agents/automations (0.13), machines and
+  folder workspaces (0.13.4/0.13.5), and the security fixes released across
+  0.12.4–0.13.5 (0.13.5's advisory: "update promptly").
   The database migrates on first start and **does not downgrade**: take the
   `scripts/upgrade.sh` backup (or `pg_dump` on the studio profile) before
   updating, and never run two Open WebUI versions against one database. OWUI's
@@ -208,14 +228,24 @@ against it for new options.
   container — if you update by hand, pass `--remove-orphans` (or
   `docker rm -f chopchat-kb-sync`) so two agents never sync at once.
 - **Open WebUI migrates its database** in `v0.12.0`, `v0.12.1`, `v0.12.4`,
-  `v0.12.5`, `v0.13.0` and `v0.13.1`; a migrated database does not open on an
+  `v0.12.5`, `v0.13.0`, `v0.13.1` and `v0.13.5` (chat messages move to their
+  own table: give it time on a large database); a migrated database does not open on an
   older version. `upgrade.sh` backs up the default SQLite database; on the
   studio profile take the Postgres dump it asks for. Rolling back means
   restoring that backup together with the old pin.
 - **Studio profile with several OWUI replicas**: update all of them at once —
   Open WebUI does not support rolling updates across this schema change.
-- Nothing to change in `.env` unless you pinned `OPENWEBUI_VERSION` yourself;
-  then set it to `v0.13.3`.
+- **`OPENWEBUI_VERSION` is no longer read**: Open WebUI comes from
+  `compose.yaml` (`chopchat-owui`). Delete the line from your `.env`; to pin
+  a digest use `OPENWEBUI_IMAGE` (docs/verify-images.md). A `-cuda` pin has
+  no equivalent yet: the stack runs Open WebUI on the CPU.
+- **Plugin users**: update the ChopChat plugin to 0.6.1 or newer and add
+  `CHOPCHAT_LINK_URL=http://127.0.0.1:8090/link` next to `OWUI_URL` in its
+  `.env` (README → "The ChopChat plugin"). Open WebUI 0.13.4 removed the
+  page's own connections the older plugin used here.
+- **Two new services** (`relay-key`, `relay`) and two volumes
+  (`relay_keys`, `relay_state`); `upgrade.sh` starts them. Port 8090 must be
+  free on `127.0.0.1` (or set `RELAY_PORT`).
 - **Existing stacks keep their Ollama connection** (Open WebUI stores it in
   its database). If `nomic-embed-text` shows up as a chat model, open *Admin
   Settings → Connections* and change the Ollama URL to

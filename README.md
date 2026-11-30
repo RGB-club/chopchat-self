@@ -11,7 +11,7 @@ machine with Docker: the chat interface, the search and the knowledge base.
   Use Ollama or LM Studio locally, a cloud provider with your own key, or our
   models with prepaid credits.
 
-You never run the scraping or indexing yourself: the knowledge base arrives
+You never run the cleaning, indexing or embedding yourself: the knowledge base arrives
 as a signed, ready-made snapshot from chopchat.io and is swapped in without
 downtime when a new one is published.
 
@@ -31,7 +31,7 @@ Contents: [Requirements](#requirements) ·
 | Disk | about **15 GB** free: images 10 GB, knowledge 1 GB (twice that briefly during an update), models 0.4 GB |
 | Memory | **4 GB** RAM available to Docker (the stack idles at about 2 GB), plus whatever a local chat model needs |
 | CPU | any x86-64 or ARM64; no GPU needed |
-| Ports | `3100` (chat) and `8001` (knowledge gateway), both on `127.0.0.1` only |
+| Ports | `3100` (chat), `8001` (knowledge gateway) and `8090` (relay for the plugin), all on `127.0.0.1` only |
 | Network | outbound HTTPS to `ghcr.io`, Docker Hub, `ollama.com`, `huggingface.co` and `chopchat.io` on first start |
 
 `scripts/upgrade.sh` is a bash script: on Windows run it from Git Bash or WSL.
@@ -146,27 +146,40 @@ keeps the connection out whatever the dashboard says.
 
 ### The ChopChat plugin
 
-Download the plugin from [chopchat.io/downloads](https://chopchat.io/downloads).
-To point it at this stack instead of the hosted chat, put a `.env` file with
+The plugin's chat window works with this stack the way it works with the
+hosted chat: the chat can use **TDMCP** (inspect and patch the running
+project), **Files** (read and edit your project folder), **coding agents**
+(your own signed-in Claude Code, Codex or GitHub Copilot as the chat model)
+and the **models on this PC** (Ollama, LM Studio). All of it goes through the
+stack's relay on this machine; nothing goes through chopchat.io.
 
-```env
-OWUI_URL=http://localhost:3100
-```
+1. Install the plugin (0.6.1 or newer) from
+   [chopchat.io/downloads](https://chopchat.io/downloads).
+2. Put a `.env` file next to `ChopChat.tox`, or in `chopchat/.env` inside
+   TouchDesigner's preferences folder (`print(app.preferencesFolder)` in the
+   Textport):
 
-next to `ChopChat.tox`, or in `chopchat/.env` inside TouchDesigner's
-preferences folder (`print(app.preferencesFolder)` in the Textport). In the
-plugin, **Files** (the chat reads and edits your project) and **Claude**
-(your own signed-in Claude Code as the model) work fully self-hosted.
-**Remote** (reaching this PC from your phone) needs the hosted relay and is
-hidden here. If you need it on your own server, Open WebUI's **Tether**
-desktop app connects a computer to your Open WebUI from any device; note that
-Tether is under the Open WebUI Enterprise License, so commercial use needs a
-licence from Open WebUI.
+   ```env
+   OWUI_URL=http://localhost:3100
+   CHOPCHAT_LINK_URL=http://127.0.0.1:8090/link
+   ```
 
-The plugin's tools, Files and Claude reach this chat from the page itself
-(Open WebUI's per-user connections). Open WebUI **0.13.4 removed those**, so
-keep `OPENWEBUI_VERSION` at the tested pin (see
-[docs/upgrades.md](docs/upgrades.md)) until a stack release says otherwise.
+   (Changed `WEBUI_PORT` or `RELAY_PORT` in the stack's `.env`? Use those
+   ports here.)
+3. Open the chat in TouchDesigner and sign in. The first time you turn on
+   Files, a coding agent or TDMCP, the plugin links this PC to your chat
+   account by itself; the **This PC** card shows it connected.
+
+Every call through the relay is checked by the plugin on your PC: it answers
+only turns that came from its own chat window, at the access level you set in
+the card. A second user of a studio stack links their own PC with their own
+login and reaches only that PC.
+
+**Remote** (reaching this PC from your phone or another computer) is part of
+the hosted chat and stays hidden here. To reach a computer from anywhere with
+a self-hosted Open WebUI, Open WebUI's own **Tether** desktop app does that;
+note that Tether is under the Open WebUI Enterprise License, so commercial use
+needs a licence from Open WebUI.
 
 ### The Wizard: knowledge in your IDE
 
@@ -223,6 +236,7 @@ dashboard on chopchat.io. Set `DASHBOARD_URL=` (empty) in `.env` to hide it.
 | Local Ollama/LM Studio models don't appear (Linux) | the server listens on loopback only, see [Ollama or LM Studio](#ollama-or-lm-studio-on-this-machine) |
 | `429` in the sync log | the anonymous download limit (per IP per week) is used up: wait, or add a free key |
 | `ollama-init` exited with an error | the embedding model couldn't be downloaded (network/proxy): `docker compose up -d` retries |
+| The plugin's **This PC** card says it cannot link | check `CHOPCHAT_LINK_URL` in the plugin's `.env` (http on `127.0.0.1` or `localhost` only, or https) and that the relay runs: `docker compose ps relay`. The chat must be open at the address in `OWUI_URL` (the relay accepts links from `localhost:3100` and `127.0.0.1:3100`, or your `WEBUI_PORT`) |
 | Not enough memory, slow answers | set `KNOWLEDGE_RERANK_PROVIDER=none` in `.env` and `docker compose stop rerank` ([docs/reranking.md](docs/reranking.md)) |
 
 Your knowledge and chats survive restarts and upgrades: they live in Docker
@@ -231,27 +245,30 @@ volumes. `docker compose down -v` deletes them.
 ## How it works
 
 ```
- your machine ─────────────────────────────────────────────────────────────
-                                                                           
-   browser ──► open-webui ──► knowledge-gateway ──► qdrant  (knowledge)     
-               (chat UI)      search + rerank   ──► rerank  (local model)   
-                                                ──► ollama  (embeddings)    
-                                                                           
-   knowledge-base-sync ──► downloads signed snapshots into qdrant,          
-                           installs the retrieval filter in open-webui      
- ──────────────────────────────────┬────────────────────────────────────────
-                                   ▼                                        
-                     chopchat.io (manifest) + snapshot storage              
+ your machine ──────────────────────────────────────────────────────────
+   browser ──► open-webui ──► knowledge-gateway ──► qdrant  (knowledge)
+               (chat UI)      search + rerank   ──► rerank  (local model)
+                   │                            ──► ollama  (embeddings)
+                   ▼
+   ChopChat ──► relay          "This PC" for the plugin's chat window:
+   plugin       (local)        TDMCP, Files, coding agents, local models
+
+   knowledge-base-sync ──► downloads signed snapshots into qdrant,
+                           installs the filter and connections in open-webui
+ ─────────────────────────────────┬──────────────────────────────────────
+                                  ▼
+                    chopchat.io (manifest) + snapshot storage
 ```
 
 | Service | Job |
 |---|---|
-| `open-webui` | the chat interface ([Open WebUI](https://github.com/open-webui/open-webui)); SQLite by default |
+| `open-webui` | the chat interface ([Open WebUI](https://github.com/open-webui/open-webui)) with our backend patches (coding agents as chat models, complete account deletion), its branding unchanged; SQLite by default |
 | `knowledge-gateway` | hybrid search, reranking, the "search again?" decision on follow-ups, the Contributors chip, the MCP endpoint. The same image the hosted chat runs |
 | `rerank` | local cross-encoder that orders search results (CPU) |
 | `qdrant` | vector database holding the knowledge snapshot (and your own uploads) |
 | `ollama` | computes embeddings for search queries; must match the snapshot's model |
-| `knowledge-base-sync` | downloads, verifies and installs snapshots; keeps the retrieval filter and the embedding model current |
+| `knowledge-base-sync` | downloads, verifies and installs snapshots; keeps the retrieval filter, the plugin window's connections and the embedding model current |
+| `relay` | connects the plugin's chat window on this PC to Open WebUI (TDMCP, Files, coding agents, local models); the same relay the hosted chat uses, without the website. `relay-key` generates its key once |
 
 What runs elsewhere: the scrapers, the indexing pipeline and the hosted
 contributor payouts. Nothing about your questions leaves your machine; the
@@ -290,24 +307,10 @@ keeps running on the last snapshot and retries with backoff.
 | [CHANGELOG.md](CHANGELOG.md) | release notes |
 | [agent/](agent/) | the sync agent's source and tests |
 
-**GPU for voice input.** Open WebUI's `-cuda` image (`OPENWEBUI_VERSION=v0.13.3-cuda`)
-only speeds up its own speech-to-text; chat models use the GPU through
-whatever serves them. It needs an NVIDIA GPU, the NVIDIA Container Toolkit and
-a `compose.override.yaml`:
-
-```yaml
-services:
-  open-webui:
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
-```
-
-Don't use the `-ollama` image: this stack runs its own Ollama.
+**GPU.** Local chat models use the GPU through whatever serves them (Ollama,
+LM Studio …); the stack needs nothing for that. Embeddings and reranking run
+on the CPU. A GPU build of the chat image (faster voice input) is not
+published yet.
 
 ## License
 

@@ -6,7 +6,7 @@ Three separate things update in this stack, and only one of them is automatic:
 |---|---|---|
 | **Knowledge data** (forum snapshots) | knowledge-base-sync pulls a *signed* snapshot weekly into a **new** Qdrant collection, then atomically re-points the alias. Chat keeps serving the previous snapshot during the swap. | Yes (registered mode) |
 | **Stack releases** (compose pins, image tags, this repo) | Git tag + this changelog. You apply it: `git pull && ./scripts/upgrade.sh`. | No — on purpose |
-| **Open WebUI upstream** | We bump the `OPENWEBUI_VERSION` pin in `compose.yaml` only after testing the release against this stack. You can opt ahead yourself. | No |
+| **Open WebUI upstream** | Arrives as a new `chopchat-owui` image (upstream release + our backend patches), pinned in `compose.yaml` by a stack release after testing. | No |
 
 The design rule: **a self-host stack only changes when its operator changes
 it**, except for knowledge *data*, which is signed, versioned and
@@ -19,10 +19,11 @@ Every stack release declares what it was tested against. Current release
 
 | Component | Pinned in | Version | Notes |
 |---|---|---|---|
-| knowledge-base-sync (agent) | `.env` / `compose.yaml` | `v0.3.5` | enforces the manifest's stack floors |
-| knowledge-gateway | `.env` / `compose.yaml` | `v0.3.1` | serves the OWUI filter + `X-Gateway-Version` |
-| rerank-service | `.env` / `compose.yaml` | `v0.3.1` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
-| open-webui | `.env` (`OPENWEBUI_VERSION`) | `v0.13.3` | **tested** tag. Do not go ahead to 0.13.4 or later yet: they removed the per-user connections the ChopChat plugin uses on a self-hosted chat (its tools, Files, Claude) |
+| knowledge-base-sync (agent) | `.env` / `compose.yaml` | `v0.3.7` | enforces the manifest's stack floors; installs the plugin window's connections |
+| knowledge-gateway | `.env` / `compose.yaml` | `v0.3.2` | serves the OWUI filter, the window connections + `X-Gateway-Version` |
+| rerank-service | `.env` / `compose.yaml` | `v0.3.2` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
+| open-webui | `compose.yaml` (`OPENWEBUI_IMAGE` overrides) | `chopchat-owui:v0.13.5-1` | Open WebUI **0.13.5** + our backend patches (coding agents as chat models, complete account deletion); branding unchanged |
+| relay | `compose.yaml` (`RELAY_IMAGE` overrides) | `chopchat-relay:v0.1.1` | local mode: the plugin's chat window ↔ this PC |
 | qdrant | `.env` | `v1.20.0` | must be at or above the hosted Qdrant the snapshots come from (1.20.0 since 2026-11-18); a `.env` that still says `v1.19.0` overrides this default — change it there |
 | ollama | `.env` | `0.12.6` | embeddings only — its model must match the snapshots |
 | postgres (studio) | `compose.yaml` | `16.10-alpine` | |
@@ -86,15 +87,17 @@ Handled in the changelog and *never* silently:
   decision, the wizard MCP. Your uploads/users always survive (the volumes
   stay); the *chat UI* version is what we are cautious about.
 
-## Opting ahead of the tested pin
+## Opting ahead of the tested Open WebUI
 
-`OPENWEBUI_VERSION` in `.env` is an override: setting a newer tag than the
-release pins runs a stack we have not tested — you become the tester. Do it
-deliberately, check the release notes, and pin back if misbehaves:
+The chat runs `chopchat-owui`: a pinned upstream Open WebUI release plus our
+backend patches. A new upstream release reaches you as a new image in a stack
+release, once it has passed the smoke path above.
 
-```env
-OPENWEBUI_VERSION=v0.14.0
-```
+You can point `OPENWEBUI_IMAGE` at a stock upstream image instead (e.g.
+`ghcr.io/open-webui/open-webui:v0.14.0`). Then you are the tester, and you
+lose what the patches add: coding agents (Claude Code, Codex …) as models in
+the plugin's chat window. Never move to an *older* Open WebUI than the one
+the stack pins: its database migrations do not go backwards.
 
 ## Rolling back
 
@@ -120,7 +123,7 @@ the same:
 docker compose exec knowledge-base-sync python - <<'PY'
 import json, urllib.request
 print(json.load(urllib.request.urlopen("http://localhost:8080/healthz")))
-# {"status": "up_to_date", "agent_version": "0.3.5",
+# {"status": "up_to_date", "agent_version": "0.3.7",
 #  "applied_version": "2026-09-06T04:00:00Z", "stack_update": {...} | null, ...}
 PY
 ```
@@ -128,6 +131,6 @@ PY
 Open WebUI's own update notice is **off** (`ENABLE_VERSION_UPDATE_CHECK=false`
 in `compose.yaml`): the stack, not Open WebUI, decides when the chat version
 moves, and an in-app prompt would only invite an untested upgrade. "See what's
-new" in Settings -> About still opens the bundled changelog. If you opt ahead
-to a newer `OPENWEBUI_VERSION`, set `ENABLE_VERSION_UPDATE_CHECK=true` in `.env`
-and restart Open WebUI to see its release check again.
+new" in Settings -> About still opens the bundled changelog. Set
+`ENABLE_VERSION_UPDATE_CHECK=true` in `.env` and restart Open WebUI to see its
+release check again.
