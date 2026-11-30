@@ -128,6 +128,6 @@ class QdrantAdmin:
         logger.info("qdrant: pointing alias %s → %s", alias, collection)
         actions: list[dict] = []
         if alias in {a["alias_name"] for a in self.list_alias_actions()}:
-            actions.append({"delete_aliases": {"alias_name": alias}})
-        actions.append({"add_alias": {"alias_name": alias, "collection_name": collection}})
+            actions.append({"delete_alias": {"alias_name": alias}})
+        actions.append({"create_alias": {"alias_name": alias, "collection_name": collection}})
         self._request("POST", "/collections/aliases", json={"actions": actions})

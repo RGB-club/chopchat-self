@@ -361,3 +361,63 @@ def test_managed_inference_connection_empty_is_a_noop():
     s = StubSession()
     assert make_admin(s).ensure_managed_inference_connection("", "nak_vvvv_x") is False
     assert s.calls == []
+
+
+# ── Waiting for Open WebUI on a fresh start ─────────────────────────────────
+
+
+class _BootingSession(StubSession):
+    """/health refuses `fail` times, then answers 200."""
+
+    def __init__(self, fail):
+        super().__init__()
+        self.fail = fail
+        self.health_calls = 0
+
+    def get(self, url, timeout=None):
+        assert url.endswith("/health")
+        self.health_calls += 1
+        if self.health_calls <= self.fail:
+            import requests
+
+            raise requests.ConnectionError("connection refused")
+        return StubResponse({"status": True})
+
+
+def _waiting_admin(session, ready_timeout=300):
+    now = [0.0]
+    admin = OpenWebUIAdmin(
+        base_url="http://open-webui:8080", email="admin@example.com", password="secret",
+        session=session, ready_timeout=ready_timeout,
+        sleep=lambda s: now.__setitem__(0, now[0] + s), clock=lambda: now[0],
+    )
+    return admin
+
+
+def test_signin_waits_for_open_webui_to_boot():
+    s = _BootingSession(fail=3)
+    s.route("GET", f"/api/v1/functions/id/{FILTER_ID}", StubResponse(None, status_code=404))
+    admin = _waiting_admin(s)
+    assert admin._auth_headers() == {"Authorization": "Bearer jwt-1"}
+    assert s.health_calls == 4
+
+
+def test_wait_gives_up_after_timeout_then_signin_error_surfaces():
+    s = _BootingSession(fail=10_000)
+    s.signin_response = StubResponse(None, status_code=503)
+    admin = _waiting_admin(s, ready_timeout=30)
+    with pytest.raises(OpenWebUIError):
+        admin._auth_headers()
+    # waited ~30s in 5s steps, and only once per client
+    assert 6 <= s.health_calls <= 8
+    calls = s.health_calls
+    with pytest.raises(OpenWebUIError):
+        admin._auth_headers()
+    assert s.health_calls == calls
+
+
+def test_no_wait_by_default():
+    s = _BootingSession(fail=10_000)
+    admin = make_admin(s)
+    admin._auth_headers()
+    assert s.health_calls == 0

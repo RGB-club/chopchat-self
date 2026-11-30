@@ -50,8 +50,8 @@ services:
         {"title": ["Find what's eating my frames", "an ordered perf checklist"], "content": "My TouchDesigner project drops below its target frame rate. Give me an ordered checklist: what to look at first in the Performance Monitor, and how to tell CPU cook time apart from GPU load, oversized TOP resolutions and per-frame Python."},
         {"title": ["Review my open project", "via the live plugin"], "content": "Inspect the project I have open: list any errors and warnings, operators that cook every frame without needing to, and the one change that would simplify it most. Name each operator by its path."}]
 
-      # ── Plugin tools: the chat plugin registers the local bridge and each
-      # running MCP hub (twozero …) as per-user tool servers that run in the
+      # ── Plugin tools: the chat plugin registers TDMCP and the device
+      # simulator as per-user tool servers that run in the
       # browser. Non-admins need this permission or OWUI drops the setting;
       # the Integrations tab lets users see and remove those entries.
       # (First boot only — an existing database keeps its saved permissions.)
@@ -91,6 +91,14 @@ services:
       # browser-run bridge tools are never deferred.
       ENABLE_TOOL_SEARCH:        "${ENABLE_TOOL_SEARCH:-true}"
       TOOL_SEARCH_ALWAYS_LOADED: "${TOOL_SEARCH_ALWAYS_LOADED:-*knowledge*,ask_user}"
+
+      # ── No Open WebUI update prompt ──────────────────────────────────────
+      # The stack pins a tested Open WebUI; an in-app "update available" notice
+      # invites an upgrade we have not tested (and that can break this stack's
+      # filter and plugin wiring). "See what's new" stays available. Opt in
+      # with ENABLE_VERSION_UPDATE_CHECK=true in .env (docs/upgrades.md,
+      # "Opting ahead of the tested pin").
+      ENABLE_VERSION_UPDATE_CHECK: "${ENABLE_VERSION_UPDATE_CHECK:-false}"
 
       THREAD_POOL_SIZE:          "2000"
       DATABASE_USER_ACTIVE_STATUS_UPDATE_INTERVAL: "300"

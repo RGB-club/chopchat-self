@@ -23,10 +23,19 @@ against it for new options.
 
 ### Fixed
 
-- **knowledge-base-sync `0.3.4`** (same `v0.3` image tag): the agent crashed
-  after every sync cycle and restarted, and its `/healthz` endpoint failed, so
-  the container reported unhealthy. In anonymous mode each restart re-fetched
-  the manifest and could use up the weekly anonymous limit (`429`).
+- **knowledge-base-sync `0.3.5`** (same `v0.3` image tag). Three bugs kept a
+  fresh install from getting the knowledge into chat:
+  - the alias swap used action names Qdrant does not accept, so a new
+    snapshot was restored but never switched live;
+  - the agent crashed after every cycle and restarted, and `/healthz` failed
+    (container unhealthy). In anonymous mode each restart re-fetched the
+    manifest until the weekly anonymous limit answered `429`;
+  - on a fast connection the agent reached the filter step before Open WebUI
+    had finished booting, failed to sign in and left chat without the
+    retrieval filter until the next restart. It now waits up to 5 minutes
+    for Open WebUI.
+- `GATEWAY_VERSION` is set in `.env.example` (`0.3.1`), so the gateway
+  reports its real version and the manifest's gateway floor applies.
 - `DASHBOARD_URL`, `KNOWLEDGE_DOWNLOAD_HOSTS` and `RECOVER_MODE` in `.env`
   now reach knowledge-base-sync. Before, the container never saw them, so
   blanking `DASHBOARD_URL` did not hide the account banner and the download
@@ -37,6 +46,11 @@ against it for new options.
 
 ### Changed
 
+- **Open WebUI's in-app update notice is off.** `compose.yaml` sets
+  `ENABLE_VERSION_UPDATE_CHECK=false`, because this stack pins a tested Open
+  WebUI and an "update available" prompt only invites an untested upgrade.
+  "See what's new" still works; set the variable to `true` in `.env` if you
+  want the check (see `docs/upgrades.md`).
 - **Managed inference follows the dashboard toggle.** Turning on *managed
   inference* for your key is all it takes: knowledge-base-sync checks the
   toggle every 10 minutes (`INFERENCE_CHECK_SECONDS`) and adds the connection

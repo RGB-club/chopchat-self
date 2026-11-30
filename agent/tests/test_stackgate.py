@@ -132,4 +132,4 @@ def test_manifest_stack_release_must_be_object():
 
 def test_agent_version_is_current():
     # guard: the gate's own version must match the shipped agent
-    assert parse_version(__version__) == (0, 3, 4)
+    assert parse_version(__version__) == (0, 3, 5)

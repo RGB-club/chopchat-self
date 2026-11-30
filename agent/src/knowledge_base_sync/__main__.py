@@ -47,6 +47,7 @@ def build_synchronizer(cfg: Config, state: StateStore) -> KnowledgeSynchronizer:
             email=cfg.openwebui_admin_email,
             password=cfg.openwebui_admin_password,
             timeout=cfg.http_timeout,
+            ready_timeout=300,
         )
     else:
         logger.info(

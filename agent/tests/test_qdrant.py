@@ -71,8 +71,8 @@ def test_point_alias_to_delete_and_add_atomically():
     method, url, kwargs = s.calls[-1]
     assert method == "POST"
     assert kwargs["json"] == {"actions": [
-        {"delete_aliases": {"alias_name": "td_knowledge"}},
-        {"add_alias": {"alias_name": "td_knowledge", "collection_name": "new_v2"}},
+        {"delete_alias": {"alias_name": "td_knowledge"}},
+        {"create_alias": {"alias_name": "td_knowledge", "collection_name": "new_v2"}},
     ]}
 
 
@@ -82,7 +82,7 @@ def test_point_alias_to_fresh_install_skips_delete():
     s.queue("POST", "/collections/aliases", StubResponse())
     make_client(s).point_alias_to("td_knowledge", "new_v2")
     assert s.calls[-1][2]["json"] == {"actions": [
-        {"add_alias": {"alias_name": "td_knowledge", "collection_name": "new_v2"}},
+        {"create_alias": {"alias_name": "td_knowledge", "collection_name": "new_v2"}},
     ]}
 
 

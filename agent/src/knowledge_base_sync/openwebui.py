@@ -42,6 +42,9 @@ class OpenWebUIAdmin:
         password: str,
         timeout: int = 30,
         session: requests.Session | None = None,
+        ready_timeout: float = 0,
+        sleep=time.sleep,
+        clock=time.monotonic,
     ):
         self._base = base_url.rstrip("/")
         self._email = email
@@ -49,9 +52,42 @@ class OpenWebUIAdmin:
         self._timeout = timeout
         self._session = session or requests.Session()
         self._token: str | None = None
+        # On a fresh `docker compose up` the agent reaches the filter step
+        # (seconds after a fast snapshot download) before Open WebUI has
+        # finished booting. Wait for its /health once, up to ready_timeout
+        # seconds, instead of failing and leaving chat without the filter.
+        self._ready_timeout = ready_timeout
+        self._ready_checked = ready_timeout <= 0
+        self._sleep = sleep
+        self._clock = clock
+
+    def wait_until_ready(self) -> bool:
+        """Poll GET /health until Open WebUI answers 200 (once per client)."""
+        if self._ready_checked:
+            return True
+        self._ready_checked = True
+        deadline = self._clock() + self._ready_timeout
+        logged = False
+        while True:
+            try:
+                r = self._session.get(f"{self._base}/health", timeout=5)
+                if r.status_code == 200:
+                    if logged:
+                        logger.info("owui: Open WebUI is up")
+                    return True
+            except requests.RequestException:
+                pass
+            if self._clock() >= deadline:
+                logger.warning("owui: Open WebUI did not answer /health within %.0fs", self._ready_timeout)
+                return False
+            if not logged:
+                logger.info("owui: waiting for Open WebUI to finish starting…")
+                logged = True
+            self._sleep(5)
 
     def _auth_headers(self) -> dict:
         if self._token is None:
+            self.wait_until_ready()
             try:
                 r = self._session.post(
                     f"{self._base}/api/v1/auths/signin",

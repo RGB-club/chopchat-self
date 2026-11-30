@@ -19,7 +19,7 @@ Every stack release declares what it was tested against. Current release
 
 | Component | Pinned in | Version | Notes |
 |---|---|---|---|
-| knowledge-base-sync (agent) | `.env` / `compose.yaml` | `v0.3.4` | enforces the manifest's stack floors |
+| knowledge-base-sync (agent) | `.env` / `compose.yaml` | `v0.3.5` | enforces the manifest's stack floors |
 | knowledge-gateway | `.env` / `compose.yaml` | `v0.3.1` | serves the OWUI filter + `X-Gateway-Version` |
 | rerank-service | `.env` / `compose.yaml` | `v0.3.1` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
 | open-webui | `.env` (`OPENWEBUI_VERSION`) | `v0.13.3` | **tested** tag. Do not go ahead to 0.13.4 or later yet: they removed the per-user connections the ChopChat plugin uses on a self-hosted chat (its tools, Files, Claude) |
@@ -120,7 +120,14 @@ the same:
 docker compose exec knowledge-base-sync python - <<'PY'
 import json, urllib.request
 print(json.load(urllib.request.urlopen("http://localhost:8080/healthz")))
-# {"status": "up_to_date", "agent_version": "0.3.4",
+# {"status": "up_to_date", "agent_version": "0.3.5",
 #  "applied_version": "2026-09-06T04:00:00Z", "stack_update": {...} | null, ...}
 PY
 ```
+
+Open WebUI's own update notice is **off** (`ENABLE_VERSION_UPDATE_CHECK=false`
+in `compose.yaml`): the stack, not Open WebUI, decides when the chat version
+moves, and an in-app prompt would only invite an untested upgrade. "See what's
+new" in Settings -> About still opens the bundled changelog. If you opt ahead
+to a newer `OPENWEBUI_VERSION`, set `ENABLE_VERSION_UPDATE_CHECK=true` in `.env`
+and restart Open WebUI to see its release check again.

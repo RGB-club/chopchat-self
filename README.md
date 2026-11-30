@@ -28,8 +28,8 @@ Contents: [Requirements](#requirements) ·
 | | |
 |---|---|
 | Docker | Docker Desktop (Windows, macOS) or Docker Engine (Linux) with **Compose v2.24 or newer** (`docker compose version`) |
-| Disk | about **15 GB** free: images ~10 GB, knowledge snapshot ~1 GB, models ~0.5 GB |
-| Memory | **8 GB** RAM available to Docker (16 GB if you also run a local chat model) |
+| Disk | about **15 GB** free: images 10 GB, knowledge 1 GB (twice that briefly during an update), models 0.4 GB |
+| Memory | **4 GB** RAM available to Docker (the stack idles at about 2 GB), plus whatever a local chat model needs |
 | CPU | any x86-64 or ARM64; no GPU needed |
 | Ports | `3100` (chat) and `8001` (knowledge gateway), both on `127.0.0.1` only |
 | Network | outbound HTTPS to `ghcr.io`, Docker Hub, `ollama.com`, `huggingface.co` and `chopchat.io` on first start |
