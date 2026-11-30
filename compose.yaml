@@ -87,10 +87,12 @@ services:
       # ── Tool Search: large tool definitions (OWUI's built-in calendar,
       # notes, automations …) are listed by name and loaded on demand, about
       # 2,400 tokens less per model call — matters most for local models with
-      # small context windows. Knowledge tools and ask_user stay loaded; the
-      # browser-run bridge tools are never deferred.
+      # small context windows. Knowledge tools, ask_user and the plugin
+      # window's TDMCP tools stay loaded: a deferred tool must be looked up
+      # first, and local models never do that (knowledge-base-sync keeps
+      # window-tdmcp_* in the list on existing databases too).
       ENABLE_TOOL_SEARCH:        "${ENABLE_TOOL_SEARCH:-true}"
-      TOOL_SEARCH_ALWAYS_LOADED: "${TOOL_SEARCH_ALWAYS_LOADED:-*knowledge*,ask_user}"
+      TOOL_SEARCH_ALWAYS_LOADED: "${TOOL_SEARCH_ALWAYS_LOADED:-*knowledge*,ask_user,window-tdmcp_*}"
 
       # ── No Open WebUI update prompt ──────────────────────────────────────
       # The stack pins a tested Open WebUI; an in-app "update available" notice

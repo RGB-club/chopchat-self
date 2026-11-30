@@ -42,6 +42,11 @@ against it for new options.
 
 ### Fixed
 
+- **TDMCP in the plugin window with local models.** Tool Search deferred
+  the window's TDMCP tools (large schemas): a local model only saw their
+  names and never called them. knowledge-base-sync `0.3.8` keeps
+  `window-tdmcp_*` in Open WebUI's always-loaded list (also on existing
+  databases); the hosted chat gets the same from filter-sync.
 - **The stack restarts without internet.** `ollama-init` pulled the embedding
   model on every start, and a pull asks the registry even when the model is
   there: offline it failed after two minutes and Open WebUI and

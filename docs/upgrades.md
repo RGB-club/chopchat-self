@@ -19,7 +19,7 @@ Every stack release declares what it was tested against. Current release
 
 | Component | Pinned in | Version | Notes |
 |---|---|---|---|
-| knowledge-base-sync (agent) | `.env` / `compose.yaml` | `v0.3.7` | enforces the manifest's stack floors; installs the plugin window's connections |
+| knowledge-base-sync (agent) | `.env` / `compose.yaml` | `v0.3.8` | enforces the manifest's stack floors; installs the plugin window's connections |
 | knowledge-gateway | `.env` / `compose.yaml` | `v0.3.2` | serves the OWUI filter, the window connections + `X-Gateway-Version` |
 | rerank-service | `.env` / `compose.yaml` | `v0.3.2` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
 | open-webui | `compose.yaml` (`OPENWEBUI_IMAGE` overrides) | `chopchat-owui:v0.13.5-1` | Open WebUI **0.13.5** + our backend patches (coding agents as chat models, complete account deletion); branding unchanged |
@@ -123,7 +123,7 @@ the same:
 docker compose exec knowledge-base-sync python - <<'PY'
 import json, urllib.request
 print(json.load(urllib.request.urlopen("http://localhost:8080/healthz")))
-# {"status": "up_to_date", "agent_version": "0.3.7",
+# {"status": "up_to_date", "agent_version": "0.3.8",
 #  "applied_version": "2026-09-06T04:00:00Z", "stack_update": {...} | null, ...}
 PY
 ```

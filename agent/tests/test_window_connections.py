@@ -220,3 +220,31 @@ def test_config_reads_the_relay_key_from_a_file(tmp_path):
     # An explicit key wins; a missing file means no key (connections skipped).
     assert load_config({**base, "RELAY_OWUI_KEY": "k", "RELAY_OWUI_KEY_FILE": str(keyfile)}).relay_owui_key == "k"
     assert load_config({**base, "RELAY_OWUI_KEY_FILE": str(tmp_path / "nope")}).relay_owui_key == ""
+
+
+class ToolSearchSession(FakeOwuiSession):
+    def __init__(self, enabled=True):
+        super().__init__()
+        self.chat_cfg = {"ENABLE_TOOL_SEARCH": enabled, "TOOL_SEARCH_ALWAYS_LOADED": ["*knowledge*", "ask_user"],
+                         "TOOL_SEARCH_DEFER_THRESHOLD": 400}
+
+    def request(self, method, url, headers=None, timeout=None, json=None, **kw):
+        if urlsplit(url).path == "/api/v1/chats/config":
+            if method == "POST":
+                self.writes.append("/api/v1/chats/config")
+                self.chat_cfg = json
+            return _Resp(200, self.chat_cfg)
+        return super().request(method, url, headers=headers, timeout=timeout, json=json, **kw)
+
+
+def test_the_windows_tdmcp_stays_loaded_under_tool_search():
+    session = ToolSearchSession()
+    s = {**specs(), "tool_search_always_loaded": ["window-tdmcp_*"]}
+    owui = admin(session)
+    assert owui.apply_window_connections(s)["tool_search"] == "updated"
+    assert session.chat_cfg["TOOL_SEARCH_ALWAYS_LOADED"] == ["*knowledge*", "ask_user", "window-tdmcp_*"]
+    assert session.chat_cfg["TOOL_SEARCH_DEFER_THRESHOLD"] == 400
+    assert owui.apply_window_connections(s)["tool_search"] == "unchanged"
+    off = ToolSearchSession(enabled=False)
+    assert admin(off).apply_window_connections(s)["tool_search"] == "off"
+    assert "/api/v1/chats/config" not in off.writes

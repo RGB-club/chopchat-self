@@ -6,7 +6,7 @@ local Ollama embedding model pinned to the manifest's model, and installs the
 attribution filter function into Open WebUI.
 """
 
-__version__ = "0.3.7"
+__version__ = "0.3.8"
 
 SUPPORTED_PLATFORMS = ("td", "vvvv")
 DEFAULT_EMBEDDING_MODEL = "nomic-embed-text"

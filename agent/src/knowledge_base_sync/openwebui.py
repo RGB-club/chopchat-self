@@ -535,6 +535,26 @@ class OpenWebUIAdmin:
                 "OPENAI_API_BASE_URLS": urls, "OPENAI_API_KEYS": keys, "OPENAI_API_CONFIGS": configs,
             })
         out["openai"] = ("created" if created else "updated") if changed else "unchanged"
+
+        # Tool Search would defer the window's TDMCP tools (large schemas) and
+        # local models then never call them: keep the patterns the gateway
+        # names loaded (hosted filter-sync does the same).
+        patterns = [p for p in specs.get("tool_search_always_loaded") or [] if isinstance(p, str) and p]
+        if patterns:
+            cfg = self._request("GET", "/api/v1/chats/config")
+            cfg = cfg if isinstance(cfg, dict) else {}
+            loaded = cfg.get("TOOL_SEARCH_ALWAYS_LOADED") or []
+            if isinstance(loaded, str):
+                loaded = [p.strip() for p in loaded.split(",") if p.strip()]
+            missing = [p for p in patterns if p not in loaded]
+            if not cfg.get("ENABLE_TOOL_SEARCH"):
+                out["tool_search"] = "off"
+            elif not missing:
+                out["tool_search"] = "unchanged"
+            else:
+                self._request("POST", "/api/v1/chats/config",
+                              json={**cfg, "TOOL_SEARCH_ALWAYS_LOADED": list(loaded) + missing})
+                out["tool_search"] = "updated"
         return out
 
 
