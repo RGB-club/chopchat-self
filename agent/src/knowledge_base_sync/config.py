@@ -130,6 +130,20 @@ def _education_api_key(env: dict) -> str:
     return key
 
 
+def _relay_owui_key(env: dict) -> str:
+    """RELAY_OWUI_KEY, or the first line of RELAY_OWUI_KEY_FILE (the stack's
+    relay-key service writes one on first start, so nobody types it)."""
+    key = (env.get("RELAY_OWUI_KEY") or "").strip()
+    path = (env.get("RELAY_OWUI_KEY_FILE") or "").strip()
+    if key or not path:
+        return key
+    try:
+        return Path(path).read_text(encoding="utf-8").strip().splitlines()[0].strip()
+    except (OSError, IndexError):
+        logger.warning("RELAY_OWUI_KEY_FILE %s is missing or empty — the chat window's connections are not installed", path)
+        return ""
+
+
 def load_config(env: dict | None = None) -> Config:
     env = dict(os.environ if env is None else env)
 
@@ -226,5 +240,5 @@ def load_config(env: dict | None = None) -> Config:
         managed_inference_off=managed_inference_off,
         inference_check_seconds=inference_check,
         relay_owui_url=(env.get("RELAY_OWUI_URL") or "").strip().rstrip("/"),
-        relay_owui_key=(env.get("RELAY_OWUI_KEY") or "").strip(),
+        relay_owui_key=_relay_owui_key(env),
     )

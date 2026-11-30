@@ -209,3 +209,14 @@ def test_config_reads_the_relay(tmp_path):
     cfg = load_config({"PLATFORM": "td", "KNOWLEDGE_API_URL": "https://chopchat.io",
                        "RELAY_OWUI_URL": "http://relay:8081/", "RELAY_OWUI_KEY": " k "})
     assert (cfg.relay_owui_url, cfg.relay_owui_key) == ("http://relay:8081", "k")
+
+
+def test_config_reads_the_relay_key_from_a_file(tmp_path):
+    from knowledge_base_sync.config import load_config
+    keyfile = tmp_path / "relay-owui.key"
+    keyfile.write_text("generated-key\n", encoding="utf-8")
+    base = {"PLATFORM": "td", "KNOWLEDGE_API_URL": "https://chopchat.io", "RELAY_OWUI_URL": "http://relay:8081"}
+    assert load_config({**base, "RELAY_OWUI_KEY_FILE": str(keyfile)}).relay_owui_key == "generated-key"
+    # An explicit key wins; a missing file means no key (connections skipped).
+    assert load_config({**base, "RELAY_OWUI_KEY": "k", "RELAY_OWUI_KEY_FILE": str(keyfile)}).relay_owui_key == "k"
+    assert load_config({**base, "RELAY_OWUI_KEY_FILE": str(tmp_path / "nope")}).relay_owui_key == ""
