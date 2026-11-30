@@ -10,6 +10,19 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
+## [0.4.1] — 2026-11-30
+
+### Changed
+
+- **Shorter tool names in the plugin's chat window.** Open WebUI names a
+  connection's tools `<connection>_<tool>`, so the window's TDMCP tools were
+  `window-tdmcp_build_network` and the simulator's `window-sim_sim_listen`. Gateway
+  `v0.3.4` serves the window's connections as `tdmcp` and `sim` (`tdmcp_build_network`,
+  `sim_listen`); knowledge-base-sync installs them on the next start. Plugin
+  0.6.2 uses them; the `window-*` pair stays, named for plugins up to 0.6.1.
+- Gateway and rerank `v0.3.4` (also: query-split refinements; the split stays
+  `heuristic` by default).
+
 ## [0.4.0] — 2026-11-30
 
 ### Added
