@@ -85,6 +85,11 @@ class Config:
     managed_inference_off: bool = False
     # How often the switch is checked between the weekly knowledge cycles.
     inference_check_seconds: int = 600
+    # The stack's relay (local mode), as OWUI reaches it on the compose
+    # network, and the key OWUI sends it: the chat window's connections ("This
+    # PC") point there. Empty → not installed.
+    relay_owui_url: str = ""
+    relay_owui_key: str = ""
 
     @property
     def bootstrap_mode(self) -> bool:
@@ -220,4 +225,6 @@ def load_config(env: dict | None = None) -> Config:
         managed_inference_url=managed_inference_url,
         managed_inference_off=managed_inference_off,
         inference_check_seconds=inference_check,
+        relay_owui_url=(env.get("RELAY_OWUI_URL") or "").strip().rstrip("/"),
+        relay_owui_key=(env.get("RELAY_OWUI_KEY") or "").strip(),
     )

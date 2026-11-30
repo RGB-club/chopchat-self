@@ -21,6 +21,16 @@ against it for new options.
   at it to opt in; above 50 end users Open WebUI's licence requires its stock
   identity or an enterprise licence. See [docs/theme.md](docs/theme.md).
 
+### Added
+
+- **knowledge-base-sync `0.3.6`**: installs the plugin chat window's
+  connections ("This PC": the machine, TDMCP and Simulator MCP connections,
+  the PC's own models) pointing at the stack's relay, when `RELAY_OWUI_URL`
+  and `RELAY_OWUI_KEY` are set. They come from the gateway
+  (`/v1/owui/window-connections`), which serves exactly what the hosted chat
+  installs, so self-host and hosted cannot drift. Groundwork for the relay in
+  this stack; nothing changes until the relay service is added.
+
 ### Fixed
 
 - **knowledge-base-sync `0.3.5`** (same `v0.3` image tag). Three bugs kept a

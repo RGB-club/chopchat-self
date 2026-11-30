@@ -112,6 +112,7 @@ class KnowledgeSynchronizer:
             # the next weekly check repairs it with a cheap /api/tags call.
             self.ensure_embedding_model(manifest)
             self.ensure_functions()
+            self.ensure_window_connections()
             self.ensure_account_banner()
             self.ensure_managed_inference()
             return SyncResult("up_to_date", f"version {manifest.version} already applied")
@@ -127,6 +128,7 @@ class KnowledgeSynchronizer:
         self.swap_alias(manifest.collection, physical)
         self.prune(manifest.collection, physical)
         self.ensure_functions()
+        self.ensure_window_connections()
         self.ensure_account_banner()
         self.ensure_managed_inference()
 
@@ -181,6 +183,35 @@ class KnowledgeSynchronizer:
             counts = self.openwebui.sync_skills(self.cfg.platform, packages)
             logger.info("owui: skills %s", ", ".join(f"{k} {v}" for k, v in counts.items() if v)
                         or "unchanged")
+
+    def ensure_window_connections(self) -> None:
+        """The plugin's chat window ("This PC": TDMCP, Files, Claude, the PC's
+        own models) through the stack's relay. The gateway serves the
+        connections hosted filter-sync writes (GET /v1/owui/window-connections,
+        placeholders for the relay's address and key); this installs them.
+        Skipped without RELAY_OWUI_URL/KEY; failures are logged, chat works."""
+        if self.openwebui is None or not (self.cfg.relay_owui_url and self.cfg.relay_owui_key):
+            return
+        fetch = getattr(self._filter_provider, "window_connections", None)
+        if fetch is None:
+            return
+        try:
+            served = fetch()
+        except Exception as exc:
+            logger.warning("owui: gateway could not serve the window connections (%s) — next cycle retries", exc)
+            return
+        if not served:
+            logger.info("owui: this gateway serves no window connections (older image)")
+            return
+        specs = _replace_placeholders(
+            {k: served.get(k) for k in ("machines", "tool_servers", "openai")},
+            {served["relay_placeholder"]: self.cfg.relay_owui_url, served["key_placeholder"]: self.cfg.relay_owui_key})
+        try:
+            result = self.openwebui.apply_window_connections(specs)
+        except OpenWebUIError as exc:
+            logger.warning("owui: window connections failed (chat still works): %s", exc)
+            return
+        logger.info("owui: window connections %s", ", ".join(f"{k} {v}" for k, v in result.items()))
 
     def ensure_account_banner(self) -> None:
         """Point self-hosters at the managed account dashboard.
@@ -441,6 +472,19 @@ class KnowledgeSynchronizer:
     # ── Filter source ──────────────────────────────────────────────────────────
 
 
+def _replace_placeholders(value, mapping: dict):
+    """Replace placeholder substrings in every string of a JSON-like value."""
+    if isinstance(value, str):
+        for old, new in mapping.items():
+            value = value.replace(old, new)
+        return value
+    if isinstance(value, list):
+        return [_replace_placeholders(v, mapping) for v in value]
+    if isinstance(value, dict):
+        return {k: _replace_placeholders(v, mapping) for k, v in value.items()}
+    return value
+
+
 class GatewayFilterProvider:
     """Fetch the OWUI filter from the knowledge gateway.
 
@@ -471,6 +515,16 @@ class GatewayFilterProvider:
         except Exception:
             return None
         return gw_version or None
+
+    def window_connections(self) -> dict | None:
+        """GET /v1/owui/window-connections; None when the gateway image
+        predates it (404)."""
+        url = f"{self.cfg.knowledge_gateway_url}/v1/owui/window-connections"
+        response = requests.get(url, timeout=self.cfg.http_timeout)
+        if response.status_code == 404:
+            return None
+        response.raise_for_status()
+        return response.json()
 
     def skills(self, platform: str) -> list[dict]:
         """Skill packages from ``GET /v1/skills/{platform}``; [] when the

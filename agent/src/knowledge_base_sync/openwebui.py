@@ -443,3 +443,103 @@ class OpenWebUIAdmin:
                 except OpenWebUIError as exc:
                     logger.warning("owui: could not switch off skill %s: %s", skill_id, exc)
         return counts
+
+    # ── The plugin window's connections ("This PC", through the local relay) ──
+
+    def _machines(self) -> tuple[str, str, list]:
+        """→ (route, key, connections). OWUI 0.13.5 calls terminal connections
+        "machines"; 0.13.3 has only /terminal_servers (its /machines answers
+        with the HTML page)."""
+        try:
+            data = self._request("GET", "/api/v1/configs/machines")
+            if isinstance(data, dict) and "MACHINE_CONNECTIONS" in data:
+                return "machines", "MACHINE_CONNECTIONS", list(data.get("MACHINE_CONNECTIONS") or [])
+        except OpenWebUIError:
+            pass
+        data = self._request("GET", "/api/v1/configs/terminal_servers")
+        data = data if isinstance(data, dict) else {}
+        return "terminal_servers", "TERMINAL_SERVER_CONNECTIONS", list(data.get("TERMINAL_SERVER_CONNECTIONS") or [])
+
+    def apply_window_connections(self, specs: dict) -> dict:
+        """Install the chat window's machine, MCP connections and OpenAI
+        connection (specs from the gateway, placeholders already replaced).
+
+        Same rules as hosted filter-sync: merged by id, everything else kept,
+        an admin's enable/disable switch kept. Returns {"machines": …,
+        "tool_servers": …, "openai": …} with "created" / "updated" /
+        "unchanged". Raises OpenWebUIError (the caller logs it)."""
+        out = {}
+
+        route, key, machines = self._machines()
+        wanted = list(specs.get("machines") or [])
+        ids = {m.get("id") for m in wanted}
+        mine = {c.get("id"): c for c in machines if c.get("id") in ids}
+        merged = [{**w, "enabled": mine[w["id"]].get("enabled", w.get("enabled", True))} if w["id"] in mine else w
+                  for w in wanted]
+        if len(mine) == len(wanted) and all(_has(mine.get(w["id"]), w) for w in merged):
+            out["machines"] = "unchanged"
+        else:
+            others = [c for c in machines if c.get("id") not in ids]
+            self._request("POST", f"/api/v1/configs/{route}", json={key: others + merged})
+            out["machines"] = "updated" if mine else "created"
+
+        data = self._request("GET", "/api/v1/configs/tool_servers")
+        servers = list((data if isinstance(data, dict) else {}).get("TOOL_SERVER_CONNECTIONS") or [])
+        wanted = list(specs.get("tool_servers") or [])
+
+        def sid(c):
+            return (c.get("info") or {}).get("id")
+        ids = {sid(w) for w in wanted}
+        mine = {sid(c): c for c in servers if sid(c) in ids}
+        merged = []
+        for w in wanted:
+            prev = mine.get(sid(w))
+            if prev is not None:
+                enable = (prev.get("config") or {}).get("enable", True)
+                w = {**w, "config": {**(w.get("config") or {}), "enable": enable}}
+            merged.append(w)
+        if len(mine) == len(wanted) and all(_has(mine.get(sid(w)), w) for w in merged):
+            out["tool_servers"] = "unchanged"
+        else:
+            others = [c for c in servers if sid(c) not in ids]
+            self._request("POST", "/api/v1/configs/tool_servers", json={"TOOL_SERVER_CONNECTIONS": others + merged})
+            out["tool_servers"] = "updated" if mine else "created"
+
+        stored = self._request("GET", "/openai/config")
+        stored = stored if isinstance(stored, dict) else {}
+        urls = [str(u).rstrip("/") for u in stored.get("OPENAI_API_BASE_URLS") or []]
+        keys = list(stored.get("OPENAI_API_KEYS") or [])
+        keys += [""] * (len(urls) - len(keys))
+        configs = dict(stored.get("OPENAI_API_CONFIGS") or {})
+        changed, created = False, False
+        for conn in specs.get("openai") or []:
+            url = str(conn["url"]).rstrip("/")
+            idx = urls.index(url) if url in urls else -1
+            existing = configs.get(str(idx)) if idx >= 0 else None
+            config = dict(conn.get("config") or {})
+            if existing is not None:
+                config["enable"] = existing.get("enable", config.get("enable", True))
+                if keys[idx] == conn["key"] and all(existing.get(k) == v for k, v in config.items()):
+                    continue
+            if idx < 0:
+                idx, created = len(urls), True
+                urls.append(url)
+                keys.append(conn["key"])
+            else:
+                keys[idx] = conn["key"]
+            configs[str(idx)] = {**(existing or {}), **config}
+            changed = True
+        if changed:
+            self._request("POST", "/openai/config/update", json={
+                "ENABLE_OPENAI_API": stored.get("ENABLE_OPENAI_API", True),
+                "OPENAI_API_BASE_URLS": urls, "OPENAI_API_KEYS": keys, "OPENAI_API_CONFIGS": configs,
+            })
+        out["openai"] = ("created" if created else "updated") if changed else "unchanged"
+        return out
+
+
+def _has(stored: dict | None, wanted: dict) -> bool:
+    """True when OWUI's stored entry carries every field we set, as we set it.
+    OWUI adds and normalises fields of its own, so whole-entry equality would
+    rewrite the connection on every cycle (filter-sync compares the same way)."""
+    return stored is not None and all(stored.get(k) == v for k, v in wanted.items())
