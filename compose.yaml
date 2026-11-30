@@ -338,7 +338,7 @@ services:
   # Ports stay on loopback: IDE clients run on this machine, so there is no
   # reason to expose the gateway to the LAN.
   knowledge-gateway:
-    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.2}
+    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.3}
     container_name: chopchat-knowledge-gateway
     restart: unless-stopped
     environment:
@@ -414,7 +414,7 @@ services:
   # add qwen3_reranker_4b. Small hosts can stop it and set
   # KNOWLEDGE_RERANK_PROVIDER=none.
   rerank:
-    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.2}
+    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.3}
     container_name: chopchat-rerank
     restart: unless-stopped
     environment:
