@@ -10,6 +10,20 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
+## [0.4.4] — unreleased
+
+### Added
+
+- **My MCP servers in the plugin's chat window.** Your own MCP servers (TWOZERO's, or
+  any from your editor), added in the plugin's TDMCP card, show up as the tools
+  "My MCP servers" (connection `mine`). Needs plugin 0.7.0 or later. Relay `v0.1.2`
+  serves the new `mine` service; gateway `v0.3.6` lists the connection and
+  knowledge-base-sync installs it.
+
+### Changed
+
+- Relay `v0.1.2`, gateway and rerank `v0.3.6`.
+
 ## [0.4.3] — 2026-12-01
 
 ### Changed

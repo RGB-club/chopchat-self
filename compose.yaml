@@ -265,7 +265,7 @@ services:
   # to put in .env. A new key: docker compose down, then
   # docker volume rm chopchat_relay_keys.
   relay-key:
-    image: ${RELAY_IMAGE:-ghcr.io/rgb-club/chopchat-relay:v0.1.1}
+    image: ${RELAY_IMAGE:-ghcr.io/rgb-club/chopchat-relay:v0.1.2}
     container_name: chopchat-relay-key
     restart: "no"
     user: "0"
@@ -295,7 +295,7 @@ services:
   # Remote from a phone is not part of local mode. Public port on loopback
   # only; the private port (8081, Open WebUI) is never published.
   relay:
-    image: ${RELAY_IMAGE:-ghcr.io/rgb-club/chopchat-relay:v0.1.1}
+    image: ${RELAY_IMAGE:-ghcr.io/rgb-club/chopchat-relay:v0.1.2}
     container_name: chopchat-relay
     restart: unless-stopped
     environment:
@@ -338,7 +338,7 @@ services:
   # Ports stay on loopback: IDE clients run on this machine, so there is no
   # reason to expose the gateway to the LAN.
   knowledge-gateway:
-    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.5}
+    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.6}
     container_name: chopchat-knowledge-gateway
     restart: unless-stopped
     environment:
@@ -427,7 +427,7 @@ services:
   # add qwen3_reranker_4b. Small hosts can stop it and set
   # KNOWLEDGE_RERANK_PROVIDER=none.
   rerank:
-    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.5}
+    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.6}
     container_name: chopchat-rerank
     restart: unless-stopped
     environment:
