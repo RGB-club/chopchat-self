@@ -26,7 +26,11 @@ _API_KEY_RE = re.compile(r"nak_[a-z]{2,6}_[0-9a-f]{48}")
 # .env. MANIFEST_VERIFY_KEY overrides; it takes a comma-separated list so a
 # signing-key rotation can ship old + new key side by side.
 BUILTIN_MANIFEST_VERIFY_KEYS = {
-    "td": "19fc3c8d345609db660038636000c3c485ccf088905fb778026968ea472fcf94",
+    # td: the original key, then the Cloud KMS key the hosted manifest signer
+    # uses (from 2026-12). The original goes in a later release, once the
+    # publisher signs only through KMS.
+    "td": "19fc3c8d345609db660038636000c3c485ccf088905fb778026968ea472fcf94,"
+          "2b2589481b3c30c7af10b7f4de1339151627797c0633b885259507a66ea8f526",
     "vvvv": "cfa6a52ff3343c3bc8cf405ce9a9215062efe7ffa494456c9c54551fe3cff0db",
 }
 

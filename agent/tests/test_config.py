@@ -83,6 +83,12 @@ def test_builtin_manifest_key_when_env_is_empty(platform):
         assert cfg.bootstrap_mode is True
 
 
+def test_td_trusts_the_original_and_the_kms_key():
+    keys = [k.strip() for k in BUILTIN_MANIFEST_VERIFY_KEYS["td"].split(",")]
+    assert keys == ["19fc3c8d345609db660038636000c3c485ccf088905fb778026968ea472fcf94",
+                    "2b2589481b3c30c7af10b7f4de1339151627797c0633b885259507a66ea8f526"]
+
+
 def test_manifest_key_override_and_rotation_list():
     pair = f"{'a' * 64}, {'b' * 64}"
     assert load_config(base_env(MANIFEST_VERIFY_KEY=pair)).manifest_verify_key == pair

@@ -10,6 +10,17 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
+## [0.4.3] — 2026-12-01
+
+### Changed
+
+- **knowledge-base-sync trusts a second td manifest key** (agent `v0.3.9`). The hosted
+  side moves manifest signing into Google Cloud KMS (the private key can no longer be
+  read or copied). Stacks now accept snapshots signed with the original key or the KMS
+  key `2b2589…f526`; a later release drops the original. Update before the knowledge
+  snapshot of Sunday 2026-12-13 — older agents keep their current knowledge but stop
+  taking new snapshots once the switch is made.
+
 ## [0.4.2] — 2026-12-01
 
 ### Removed
