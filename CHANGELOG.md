@@ -14,10 +14,10 @@ against it for new options.
 
 ### Added
 
-- **My MCP servers in the plugin's chat window.** Your own MCP servers (TWOZERO's, or
-  any from your editor), added in the plugin's TDMCP card, show up as the tools
-  "My MCP servers" (connection `mine`). Needs plugin 0.7.0 or later. Relay `v0.1.2`
-  serves the new `mine` service; gateway `v0.3.6` lists the connection and
+- **My MCP servers in the plugin's chat window.** Any MCP server you add in the plugin's
+  TDMCP card (on your computer, online, or one already set up in your editor) shows up as
+  the tools "My MCP servers" (connection `mine`). Needs plugin 0.7.0 or later. Relay
+  `v0.1.2` serves the new `mine` service; gateway `v0.3.6` lists the connection and
   knowledge-base-sync installs it.
 
 ### Changed
