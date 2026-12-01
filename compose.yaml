@@ -353,7 +353,7 @@ services:
       # This image's version string — reported by /health and the
       # X-Gateway-Version header, where knowledge-base-sync reads it to enforce the
       # manifest's min_gateway_version floor. Bump it with the image tag above.
-      GATEWAY_VERSION:             "${GATEWAY_VERSION:-0.3.5}"
+      GATEWAY_VERSION:             "${GATEWAY_VERSION:-0.3.6}"
       # Attribution writes here and NEVER leaves the box: this image carries
       # no website bridge by default, so local reads pay nobody — the
       # Contributors chip is the only credit self-host produces.

@@ -10,6 +10,14 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
+## [0.4.5] — 2026-12-01
+
+### Fixed
+
+- The gateway reports its version as `0.3.6` (`GATEWAY_VERSION`), matching the `v0.3.6`
+  image 0.4.4 moved to; 0.4.4 still said `0.3.5`. knowledge-base-sync uses it for the
+  snapshots' minimum gateway version.
+
 ## [0.4.4] — 2026-12-01
 
 ### Added
