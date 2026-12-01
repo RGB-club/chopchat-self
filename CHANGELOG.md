@@ -10,7 +10,7 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
-## [0.4.4] — unreleased
+## [0.4.4] — 2026-12-01
 
 ### Added
 
