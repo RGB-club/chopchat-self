@@ -35,7 +35,8 @@ def served(relay=RELAY_PH, key=KEY_PH):
         "machines": [{"id": "this-pc", "name": "This PC", "enabled": True, "url": f"{relay}/w",
                       "path": "/openapi.json", "key": key, "auth_type": "bearer", "forward_cookies": False,
                       "config": {"access_grants": GRANTS}}],
-        "tool_servers": [mcp("window-tdmcp", "tdmcp", "TDMCP"), mcp("window-sim", "sim", "Simulator")],
+        "tool_servers": [mcp("tdmcp", "tdmcp", "TDMCP"), mcp("sim", "sim", "Simulator")],
+        "retired_tool_servers": ["window-tdmcp", "window-sim"],
         "openai": [{"url": f"{relay}/w/llm/v1", "key": key,
                     "config": {"enable": True, "tags": [], "prefix_id": "", "model_ids": [],
                                "connection_type": "external", "headers": dict(HEADERS)}}],
@@ -106,7 +107,7 @@ def admin(session):
 
 def specs(relay="http://relay:8081", key="relay-key"):
     s = served()
-    return _replace_placeholders({k: s[k] for k in ("machines", "tool_servers", "openai")},
+    return _replace_placeholders({k: s[k] for k in ("machines", "tool_servers", "openai", "retired_tool_servers")},
                                  {RELAY_PH: relay, KEY_PH: key})
 
 
@@ -119,7 +120,7 @@ def test_installs_beside_the_users_own_connections_on_owui_0135():
     assert result == {"machines": "created", "tool_servers": "created", "openai": "created"}
     assert [c["id"] for c in session.terminals] == ["my-own", "this-pc"]
     assert session.terminals[1]["url"] == "http://relay:8081/w" and session.terminals[1]["key"] == "relay-key"
-    assert [(c.get("info") or {}).get("id") for c in session.tools] == ["x", "window-tdmcp", "window-sim"]
+    assert [(c.get("info") or {}).get("id") for c in session.tools] == ["x", "tdmcp", "sim"]
     assert session.openai["OPENAI_API_BASE_URLS"] == ["https://api.openai.com/v1", "http://relay:8081/w/llm/v1"]
     assert session.openai["OPENAI_API_KEYS"] == ["sk-mine", "relay-key"]
     assert session.openai["OPENAI_API_CONFIGS"]["0"] == {"enable": True}
@@ -239,12 +240,25 @@ class ToolSearchSession(FakeOwuiSession):
 
 def test_the_windows_tdmcp_stays_loaded_under_tool_search():
     session = ToolSearchSession()
-    s = {**specs(), "tool_search_always_loaded": ["window-tdmcp_*"]}
+    s = {**specs(), "tool_search_always_loaded": ["tdmcp_*"]}
     owui = admin(session)
     assert owui.apply_window_connections(s)["tool_search"] == "updated"
-    assert session.chat_cfg["TOOL_SEARCH_ALWAYS_LOADED"] == ["*knowledge*", "ask_user", "window-tdmcp_*"]
+    assert session.chat_cfg["TOOL_SEARCH_ALWAYS_LOADED"] == ["*knowledge*", "ask_user", "tdmcp_*"]
     assert session.chat_cfg["TOOL_SEARCH_DEFER_THRESHOLD"] == 400
     assert owui.apply_window_connections(s)["tool_search"] == "unchanged"
     off = ToolSearchSession(enabled=False)
     assert admin(off).apply_window_connections(s)["tool_search"] == "off"
     assert "/api/v1/chats/config" not in off.writes
+
+
+def test_retired_window_ids_are_removed():
+    """Plugins up to 0.6.1 used "window-tdmcp" / "window-sim"; the gateway now
+    lists them as retired and an older cycle's copies go."""
+    session = FakeOwuiSession()
+    owui = admin(session)
+    owui.apply_window_connections(specs())
+    old = {**session.tools[1], "info": {**session.tools[1]["info"], "id": "window-tdmcp"}}
+    session.tools = session.tools + [old]
+    assert owui.apply_window_connections(specs())["tool_servers"] == "updated"
+    assert [(c.get("info") or {}).get("id") for c in session.tools] == ["x", "tdmcp", "sim"]
+    assert owui.apply_window_connections(specs())["tool_servers"] == "unchanged"

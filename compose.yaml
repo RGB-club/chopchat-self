@@ -90,9 +90,9 @@ services:
       # small context windows. Knowledge tools, ask_user and the plugin
       # window's TDMCP tools stay loaded: a deferred tool must be looked up
       # first, and local models never do that (knowledge-base-sync keeps
-      # window-tdmcp_* in the list on existing databases too).
+      # tdmcp_* in the list on existing databases too).
       ENABLE_TOOL_SEARCH:        "${ENABLE_TOOL_SEARCH:-true}"
-      TOOL_SEARCH_ALWAYS_LOADED: "${TOOL_SEARCH_ALWAYS_LOADED:-*knowledge*,ask_user,window-tdmcp_*}"
+      TOOL_SEARCH_ALWAYS_LOADED: "${TOOL_SEARCH_ALWAYS_LOADED:-*knowledge*,ask_user,tdmcp_*}"
 
       # ── No Open WebUI update prompt ──────────────────────────────────────
       # The stack pins a tested Open WebUI; an in-app "update available" notice
@@ -338,7 +338,7 @@ services:
   # Ports stay on loopback: IDE clients run on this machine, so there is no
   # reason to expose the gateway to the LAN.
   knowledge-gateway:
-    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.4}
+    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.5}
     container_name: chopchat-knowledge-gateway
     restart: unless-stopped
     environment:
@@ -353,7 +353,7 @@ services:
       # This image's version string — reported by /health and the
       # X-Gateway-Version header, where knowledge-base-sync reads it to enforce the
       # manifest's min_gateway_version floor. Bump it with the image tag above.
-      GATEWAY_VERSION:             "${GATEWAY_VERSION:-0.3.4}"
+      GATEWAY_VERSION:             "${GATEWAY_VERSION:-0.3.5}"
       # Attribution writes here and NEVER leaves the box: this image carries
       # no website bridge by default, so local reads pay nobody — the
       # Contributors chip is the only credit self-host produces.
@@ -427,7 +427,7 @@ services:
   # add qwen3_reranker_4b. Small hosts can stop it and set
   # KNOWLEDGE_RERANK_PROVIDER=none.
   rerank:
-    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.4}
+    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.5}
     container_name: chopchat-rerank
     restart: unless-stopped
     environment:

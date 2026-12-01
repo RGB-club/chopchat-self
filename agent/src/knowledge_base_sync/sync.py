@@ -204,7 +204,8 @@ class KnowledgeSynchronizer:
             logger.info("owui: this gateway serves no window connections (older image)")
             return
         specs = _replace_placeholders(
-            {k: served.get(k) for k in ("machines", "tool_servers", "openai", "tool_search_always_loaded")},
+            {k: served.get(k) for k in ("machines", "tool_servers", "openai", "tool_search_always_loaded",
+                                         "retired_tool_servers")},
             {served["relay_placeholder"]: self.cfg.relay_owui_url, served["key_placeholder"]: self.cfg.relay_owui_key})
         try:
             result = self.openwebui.apply_window_connections(specs)

@@ -20,8 +20,8 @@ Every stack release declares what it was tested against. Current release
 | Component | Pinned in | Version | Notes |
 |---|---|---|---|
 | knowledge-base-sync (agent) | `.env` / `compose.yaml` | `v0.3.8` | enforces the manifest's stack floors; installs the plugin window's connections |
-| knowledge-gateway | `.env` / `compose.yaml` | `v0.3.4` | serves the OWUI filter, the window connections + `X-Gateway-Version` |
-| rerank-service | `.env` / `compose.yaml` | `v0.3.4` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
+| knowledge-gateway | `.env` / `compose.yaml` | `v0.3.5` | serves the OWUI filter, the window connections + `X-Gateway-Version` |
+| rerank-service | `.env` / `compose.yaml` | `v0.3.5` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
 | open-webui | `compose.yaml` (`OPENWEBUI_IMAGE` overrides) | `chopchat-owui:v0.13.5-1` | Open WebUI **0.13.5** + our backend patches (coding agents as chat models, complete account deletion); branding unchanged |
 | relay | `compose.yaml` (`RELAY_IMAGE` overrides) | `chopchat-relay:v0.1.1` | local mode: the plugin's chat window ↔ this PC |
 | qdrant | `.env` | `v1.20.0` | must be at or above the hosted Qdrant the snapshots come from (1.20.0 since 2026-11-18); a `.env` that still says `v1.19.0` overrides this default — change it there |

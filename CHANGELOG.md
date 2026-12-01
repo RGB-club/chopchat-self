@@ -10,6 +10,20 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
+## [0.4.2] — 2026-12-01
+
+### Removed
+
+- **The `window-tdmcp` / `window-sim` connections** (plugin 0.6.1 and older). Gateway
+  `v0.3.5` lists them as retired and knowledge-base-sync removes them; update the
+  plugin to 0.6.2 or later (the window then uses `tdmcp` / `sim`).
+
+### Changed
+
+- Tool Search keeps `tdmcp_*` loaded by default (`TOOL_SEARCH_ALWAYS_LOADED`), instead
+  of `window-tdmcp_*`.
+- Gateway and rerank `v0.3.5`.
+
 ## [0.4.1] — 2026-11-30
 
 ### Changed

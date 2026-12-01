@@ -490,6 +490,10 @@ class OpenWebUIAdmin:
         def sid(c):
             return (c.get("info") or {}).get("id")
         ids = {sid(w) for w in wanted}
+        # Ids the gateway no longer serves (e.g. "window-tdmcp", plugins up to
+        # 0.6.1): removed where an older cycle installed them.
+        retired = {r for r in specs.get("retired_tool_servers") or [] if isinstance(r, str)} - ids
+        left = any(sid(c) in retired for c in servers)
         mine = {sid(c): c for c in servers if sid(c) in ids}
         merged = []
         for w in wanted:
@@ -498,10 +502,10 @@ class OpenWebUIAdmin:
                 enable = (prev.get("config") or {}).get("enable", True)
                 w = {**w, "config": {**(w.get("config") or {}), "enable": enable}}
             merged.append(w)
-        if len(mine) == len(wanted) and all(_has(mine.get(sid(w)), w) for w in merged):
+        if not left and len(mine) == len(wanted) and all(_has(mine.get(sid(w)), w) for w in merged):
             out["tool_servers"] = "unchanged"
         else:
-            others = [c for c in servers if sid(c) not in ids]
+            others = [c for c in servers if sid(c) not in ids | retired]
             self._request("POST", "/api/v1/configs/tool_servers", json={"TOOL_SERVER_CONNECTIONS": others + merged})
             out["tool_servers"] = "updated" if mine else "created"
 
