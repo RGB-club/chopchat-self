@@ -458,7 +458,7 @@ services:
   # Config (db name/user/password) comes from .env.studio via env_file.
   # These services start only with: docker compose --profile studio up -d
   postgres:
-    image: postgres:16.10-alpine
+    image: postgres:18.6-alpine
     container_name: chopchat-postgres
     restart: unless-stopped
     profiles: ["studio"]
