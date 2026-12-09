@@ -32,11 +32,11 @@ cosign verify ghcr.io/rgb-club/rerank-service:v0.3.6 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp 'https://github.com/RGB-club/rag-pipeline/.github/workflows/publish-images.yml@.*'
 
-cosign verify ghcr.io/rgb-club/chopchat-owui:v0.13.5-1 \
+cosign verify ghcr.io/rgb-club/chopchat-owui:v0.13.5-2 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp 'https://github.com/RGB-club/platform-infra/.github/workflows/publish-owui.yml@.*'
 
-cosign verify ghcr.io/rgb-club/chopchat-relay:v0.1.2 \
+cosign verify ghcr.io/rgb-club/chopchat-relay:v0.1.3 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp 'https://github.com/RGB-club/platform-infra/.github/workflows/publish-relay.yml@.*'
 

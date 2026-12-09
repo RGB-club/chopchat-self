@@ -29,7 +29,7 @@ services:
     # complete user erasure) and no change to its branding or interface: the
     # same server code the hosted chat runs. Built from the pinned upstream
     # release (the version is in the tag); signed (docs/verify-images.md).
-    image: ${OPENWEBUI_IMAGE:-ghcr.io/rgb-club/chopchat-owui:v0.13.5-1}
+    image: ${OPENWEBUI_IMAGE:-ghcr.io/rgb-club/chopchat-owui:v0.13.5-2}
     container_name: chopchat-open-webui
     restart: unless-stopped
     ports:
@@ -275,7 +275,7 @@ services:
   # to put in .env. A new key: docker compose down, then
   # docker volume rm chopchat_relay_keys.
   relay-key:
-    image: ${RELAY_IMAGE:-ghcr.io/rgb-club/chopchat-relay:v0.1.2}
+    image: ${RELAY_IMAGE:-ghcr.io/rgb-club/chopchat-relay:v0.1.3}
     container_name: chopchat-relay-key
     restart: "no"
     user: "0"
@@ -305,7 +305,7 @@ services:
   # Remote from a phone is not part of local mode. Public port on loopback
   # only; the private port (8081, Open WebUI) is never published.
   relay:
-    image: ${RELAY_IMAGE:-ghcr.io/rgb-club/chopchat-relay:v0.1.2}
+    image: ${RELAY_IMAGE:-ghcr.io/rgb-club/chopchat-relay:v0.1.3}
     container_name: chopchat-relay
     restart: unless-stopped
     environment:

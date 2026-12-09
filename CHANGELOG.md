@@ -10,6 +10,26 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
+## [0.4.7] — 2026-12-09
+
+Update before (or together with) the TouchDesigner plugin **0.7.1**: with 0.7.1 and
+an older stack, the chat window's model can read files on This PC but not change
+them.
+
+### Fixed
+
+- **The chat window's file and command calls prove they come from that window**
+  (Open WebUI `chopchat-owui:v0.13.5-2`, relay `chopchat-relay:v0.1.3`). Open WebUI now
+  sends the turn's message id with each call to a PC, and the window's own key to its
+  *This PC* connection only; the relay passes both on to the PC. Before, the PC could
+  only go by the chat id, which any device signed in to the account knows. With plugin
+  0.7.1, a call that brings neither may read but not change anything.
+- A chat whose PC is offline or not set up answers without that PC's tools and says
+  so, instead of failing the whole turn (Open WebUI).
+- Relay: two TouchDesigner instances sharing one link no longer take it from each
+  other every 30 seconds; binary frames from a PC no longer end its link; rate-limit
+  memory is bounded.
+
 ## [0.4.6] — 2026-12-09
 
 ### Fixed

@@ -15,15 +15,15 @@ non-breaking by construction.
 ## Compatibility matrix
 
 Every stack release declares what it was tested against. Current release
-(**v0.4.6**):
+(**v0.4.7**):
 
 | Component | Pinned in | Version | Notes |
 |---|---|---|---|
 | knowledge-base-sync (agent) | `.env` / `compose.yaml` | `v0.3.10` | enforces the manifest's stack floors; installs the plugin window's connections |
 | knowledge-gateway | `.env` / `compose.yaml` | `v0.3.6` | serves the OWUI filter, the window connections + `X-Gateway-Version` |
 | rerank-service | `.env` / `compose.yaml` | `v0.3.6` | local rerankers; set `KNOWLEDGE_RERANK_PROVIDER=none` to run without |
-| open-webui | `compose.yaml` (`OPENWEBUI_IMAGE` overrides) | `chopchat-owui:v0.13.5-1` | Open WebUI **0.13.5** + our backend patches (coding agents as chat models, complete account deletion); branding unchanged |
-| relay | `compose.yaml` (`RELAY_IMAGE` overrides) | `chopchat-relay:v0.1.2` | local mode: the plugin's chat window ↔ this PC |
+| open-webui | `compose.yaml` (`OPENWEBUI_IMAGE` overrides) | `chopchat-owui:v0.13.5-2` | Open WebUI **0.13.5** + our backend patches (coding agents as chat models, complete account deletion); branding unchanged |
+| relay | `compose.yaml` (`RELAY_IMAGE` overrides) | `chopchat-relay:v0.1.3` | local mode: the plugin's chat window ↔ this PC |
 | qdrant | `.env` | `v1.20.0` | must be at or above the hosted Qdrant the snapshots come from (1.20.0 since 2026-11-18); a `.env` that still says `v1.19.0` overrides this default — change it there |
 | ollama | `.env` | `0.12.6` | embeddings only — its model must match the snapshots |
 | postgres (studio) | `compose.yaml` | `16.10-alpine` | |
