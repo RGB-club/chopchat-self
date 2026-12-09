@@ -128,6 +128,29 @@ def test_valves_merge_over_stored_values():
     assert body == {"TOP_K": 6, "KNOWLEDGE_GATEWAY_URL": "http://knowledge-gateway:8001"}
 
 
+
+def test_valves_drop_stale_stored_default():
+    s = StubSession()
+    s.route("GET", f"/api/v1/functions/id/{FILTER_ID}/valves",
+            StubResponse({"API_TIMEOUT_SECONDS": 15, "TOP_K": 6,
+                          "KNOWLEDGE_GATEWAY_URL": "http://knowledge-gateway:8001"}))
+    s.route("POST", f"/api/v1/functions/id/{FILTER_ID}/valves/update", StubResponse({}))
+
+    make_admin(s).set_valves(FILTER_ID, {"KNOWLEDGE_GATEWAY_URL": "http://knowledge-gateway:8001"})
+
+    (body,) = _bodies(s, "/valves/update")
+    assert body == {"TOP_K": 6, "KNOWLEDGE_GATEWAY_URL": "http://knowledge-gateway:8001"}
+
+
+def test_valves_keep_admin_timeout():
+    s = StubSession()
+    stored = {"API_TIMEOUT_SECONDS": 40, "KNOWLEDGE_GATEWAY_URL": "http://knowledge-gateway:8001"}
+    s.route("GET", f"/api/v1/functions/id/{FILTER_ID}/valves", StubResponse(stored))
+
+    make_admin(s).set_valves(FILTER_ID, {"KNOWLEDGE_GATEWAY_URL": "http://knowledge-gateway:8001"})
+
+    assert not _bodies(s, "/valves/update")
+
 def test_signin_failure_raises():
     s = StubSession()
     s.signin_response = StubResponse({"detail": "invalid"}, status_code=401)

@@ -29,6 +29,15 @@ import requests
 
 logger = logging.getLogger(__name__)
 
+# Old filter defaults that OWUI stored as explicit valves when the filter was
+# first saved. A stored value equal to one of these is dropped so the filter's
+# current default applies (mirrors STALE_DEFAULTS in the hosted filter-sync).
+# An admin who set a different value keeps it.
+STALE_VALVE_DEFAULTS: dict = {
+    # 15 s until 2026-12-09 (filters td 1.11.3 / vvvv 1.10.2 default to 25 s)
+    "API_TIMEOUT_SECONDS": 15,
+}
+
 
 class OpenWebUIError(RuntimeError):
     pass
@@ -209,7 +218,9 @@ class OpenWebUIAdmin:
         """
         try:
             stored = self._request("GET", f"/api/v1/functions/id/{func_id}/valves")
-            merged = {**(stored if isinstance(stored, dict) else {}), **valves}
+            kept = {k: v for k, v in (stored if isinstance(stored, dict) else {}).items()
+                    if not (k in STALE_VALVE_DEFAULTS and v == STALE_VALVE_DEFAULTS[k])}
+            merged = {**kept, **valves}
             if merged == stored:
                 return
             self._request("POST", f"/api/v1/functions/id/{func_id}/valves/update",
