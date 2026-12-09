@@ -32,13 +32,12 @@ ACCEPT = ", ".join([
 def split_ref(ref: str) -> tuple[str, str, str]:
     """'qdrant/qdrant:v1' → ('registry-1.docker.io', 'qdrant/qdrant', 'v1')."""
     name, _, digest = ref.partition("@")
-    tag = digest
-    if not digest:
-        last = name.rsplit("/", 1)[-1]
-        if ":" in last:
-            name, tag = name.rsplit(":", 1)
-        else:
-            tag = "latest"
+    tag = "latest"
+    last = name.rsplit("/", 1)[-1]
+    if ":" in last:  # also for name:tag@sha256:…, where the digest decides
+        name, tag = name.rsplit(":", 1)
+    if digest:
+        tag = digest
     first = name.split("/", 1)[0]
     if "/" in name and ("." in first or ":" in first or first == "localhost"):
         registry, repo = name.split("/", 1)
@@ -100,7 +99,10 @@ def main(argv: list[str]) -> int:
         return 2
     failed = 0
     for ref in refs:
-        ok, why = check(ref)
+        try:
+            ok, why = check(ref)
+        except (OSError, ValueError) as exc:  # registry unreachable, bad reply
+            ok, why = False, f"registry error: {exc}"
         print(f"{'ok  ' if ok else 'FAIL'} {ref}{'' if ok else ': ' + why}")
         failed += not ok
     if failed:
