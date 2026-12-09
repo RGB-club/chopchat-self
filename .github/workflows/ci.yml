@@ -53,5 +53,12 @@ jobs:
           test -x scripts/upgrade.sh
       - name: every image pulls anonymously
         run: |
-          docker compose --profile studio config --images | sort -u \
-            | xargs python3 scripts/check-images.py
+          docker compose --profile studio config --images | sort -u > images.txt
+          # On a push that also bumps the agent, publish-agent builds the new
+          # tag in parallel: give it up to 10 minutes before calling it missing.
+          tries=1; [ "${{ github.event_name }}" = "push" ] && tries=20
+          for i in $(seq 1 "$tries"); do
+            xargs python3 scripts/check-images.py < images.txt && exit 0
+            [ "$i" -lt "$tries" ] && { echo "retrying in 30s ($i/$tries)"; sleep 30; }
+          done
+          exit 1
