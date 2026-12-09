@@ -30,6 +30,10 @@ them.
   other every 30 seconds; binary frames from a PC no longer end its link; rate-limit
   memory is bounded.
 
+### Updated
+
+- Postgres 16.10 → 16.15 and Valkey 8.1.3 → 8.1.12 (patch releases; no data migration).
+
 ## [0.4.6] — 2026-12-09
 
 ### Fixed
