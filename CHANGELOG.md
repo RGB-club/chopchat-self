@@ -35,6 +35,8 @@ against it for new options.
   Open WebUI writes in WAL mode, so the plain file copy could miss the latest chats
   and settings. Its post-check uses `GATEWAY_PORT` from `.env` and waits for a
   recreated gateway.
+- `scripts/upgrade.sh` is executable: on Linux and macOS `./scripts/upgrade.sh` said
+  "Permission denied" (`bash scripts/upgrade.sh` worked).
 - A wrong `WEBUI_ADMIN_PASSWORD` now says in the log that it must match the admin
   account Open WebUI created on its first start.
 
