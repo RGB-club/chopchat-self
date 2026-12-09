@@ -153,7 +153,8 @@ project), **Files** (read and edit your project folder), **coding agents**
 and the **models on this PC** (Ollama, LM Studio). All of it goes through the
 stack's relay on this machine; nothing goes through chopchat.io.
 
-1. Install the plugin (0.6.1 or newer) from
+1. Install the plugin (0.7.0 or newer; 0.6.1 and older no longer get the
+   TDMCP tools here) from
    [chopchat.io/downloads](https://chopchat.io/downloads).
 2. Put a `.env` file next to `ChopChat.tox`, or in `chopchat/.env` inside
    TouchDesigner's preferences folder (`print(app.preferencesFolder)` in the

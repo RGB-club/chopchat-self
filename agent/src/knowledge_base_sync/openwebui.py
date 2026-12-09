@@ -96,22 +96,41 @@ class OpenWebUIAdmin:
                 )
                 r.raise_for_status()
             except requests.RequestException as exc:
-                raise OpenWebUIError(f"OWUI signin failed: {exc}") from exc
-            token = r.json().get("token")
+                hint = (" — WEBUI_ADMIN_EMAIL / WEBUI_ADMIN_PASSWORD in .env must match the "
+                        "admin account Open WebUI created on its FIRST start")
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                raise OpenWebUIError(
+                    f"OWUI signin failed: {exc}{hint if status in (400, 401, 403) else ''}"
+                ) from exc
+            try:
+                token = (r.json() or {}).get("token")
+            except ValueError:
+                token = None
             if not token:
                 raise OpenWebUIError("OWUI signin returned no token")
             self._token = token
         return {"Authorization": f"Bearer {self._token}"}
 
     def _request(self, method: str, path: str, **kwargs) -> dict:
-        headers = {**self._auth_headers(), **kwargs.pop("headers", {})}
-        try:
-            r = self._session.request(
-                method, f"{self._base}{path}", headers=headers,
-                timeout=self._timeout, **kwargs,
-            )
-        except requests.RequestException as exc:
-            raise OpenWebUIError(f"OWUI {method} {path} failed: {exc}") from exc
+        extra = kwargs.pop("headers", {})
+        # The agent runs for weeks, Open WebUI's sign-in token expires
+        # (JWT_EXPIRES_IN, 4 weeks by default) and an admin can change the
+        # password: on a 401 sign in again once instead of failing every
+        # call until the container restarts.
+        for attempt in (1, 2):
+            headers = {**self._auth_headers(), **extra}
+            try:
+                r = self._session.request(
+                    method, f"{self._base}{path}", headers=headers,
+                    timeout=self._timeout, **kwargs,
+                )
+            except requests.RequestException as exc:
+                raise OpenWebUIError(f"OWUI {method} {path} failed: {exc}") from exc
+            if r.status_code == 401 and attempt == 1:
+                logger.info("owui: sign-in expired — signing in again")
+                self._token = None
+                continue
+            break
         if r.status_code >= 400:
             raise OpenWebUIError(f"OWUI {method} {path} → {r.status_code}: {r.text[:300]}")
         try:
@@ -286,6 +305,18 @@ class OpenWebUIAdmin:
     # preserved. The opt-in is enforced at the website; a key without it simply
     # returns 403 and chat shows no managed models.
 
+    def _write_openai_config(self, stored: dict, urls: list, keys: list, configs: dict) -> None:
+        """POST /openai/config/update — Open WebUI's only write route for its
+        OpenAI connections (there is no POST /openai/config). The form's
+        ENABLE_OPENAI_API is stored as given, None included, so the stored
+        switch is sent back unchanged."""
+        self._request("POST", "/openai/config/update", json={
+            "ENABLE_OPENAI_API": stored.get("ENABLE_OPENAI_API", True),
+            "OPENAI_API_BASE_URLS": urls,
+            "OPENAI_API_KEYS": keys,
+            "OPENAI_API_CONFIGS": configs,
+        })
+
     def ensure_managed_inference_connection(self, base_url: str, api_key: str) -> bool:
         """Install/refresh the managed-inference OpenAI connection. Best-effort:
         any failure is logged (with the manual fallback) and never raised."""
@@ -320,15 +351,7 @@ class OpenWebUIAdmin:
         configs[str(idx)] = {**(configs.get(str(idx)) or {}), "enable": True}
 
         try:
-            self._request(
-                "POST",
-                "/openai/config",
-                json={
-                    "OPENAI_API_BASE_URLS": urls,
-                    "OPENAI_API_KEYS": keys,
-                    "OPENAI_API_CONFIGS": configs,
-                },
-            )
+            self._write_openai_config(stored, urls, keys, configs)
         except OpenWebUIError as exc:
             logger.warning(
                 "owui: could not install the managed-inference connection (%s) — "
@@ -372,14 +395,8 @@ class OpenWebUIAdmin:
             return False
         new_configs = {str(n): configs[str(i)] for n, i in enumerate(keep) if str(i) in configs}
         try:
-            self._request(
-                "POST",
-                "/openai/config",
-                json={
-                    "OPENAI_API_BASE_URLS": [urls[i] for i in keep],
-                    "OPENAI_API_KEYS": [keys[i] for i in keep],
-                    "OPENAI_API_CONFIGS": new_configs,
-                },
+            self._write_openai_config(
+                stored, [urls[i] for i in keep], [keys[i] for i in keep], new_configs
             )
         except OpenWebUIError as exc:
             logger.warning(

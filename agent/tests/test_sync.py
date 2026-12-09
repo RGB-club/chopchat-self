@@ -558,3 +558,93 @@ def test_managed_inference_off_removes_the_connection(tmp_path, monkeypatch):
     assert owui.managed is None
     assert owui.managed_removed == ("https://inference.example", key)
     assert state.get("managed_inference_url") == ""
+
+
+# ── Failures leave nothing behind and never skip the Open WebUI setup ────────
+
+def test_failed_upload_removes_the_downloaded_snapshot(tmp_path, monkeypatch):
+    import hashlib
+
+    from knowledge_base_sync.qdrant import QdrantError
+
+    artifact = b"fake-snapshot-bytes"
+    raw = make_manifest_raw(make_manifest_payload(
+        file_sha256=hashlib.sha256(artifact).hexdigest(), file_size=len(artifact),
+    ))
+    cfg = make_config(tmp_path, recover_mode="agent")
+    written = []
+
+    class FailingQdrant(FakeQdrant):
+        def upload_snapshot(self, collection, fileobj, filename):
+            written.append(fileobj.name)
+            raise QdrantError("disk full")
+
+    sync = KnowledgeSynchronizer(config=cfg, state=StateStore(cfg.state_dir), qdrant=FailingQdrant(),
+                                 ollama=FakeOllama(installed={"nomic-embed-text"}), openwebui=None)
+    monkeypatch.setattr("knowledge_base_sync.sync.fetch_manifest", lambda **kwargs: raw, raising=True)
+    monkeypatch.setattr("knowledge_base_sync.sync.requests.get", _fake_stream_get(artifact), raising=True)
+    monkeypatch.setenv("KNOWLEDGE_DOWNLOAD_HOSTS", "bucket.example")
+
+    with pytest.raises(QdrantError):
+        sync.run_cycle()
+    import os
+    assert written and not os.path.exists(written[0])
+
+
+def test_one_failing_owui_step_does_not_stop_the_others(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    owui = FakeOpenWebUI()
+
+    def broken(*a, **kw):
+        raise KeyError("id")  # e.g. a malformed skill package
+    owui.sync_skills = broken
+    cfg, state, sync = make_sync(tmp_path, raw=raw, openwebui=owui, monkeypatch=monkeypatch)
+    sync._filter_provider = _StaticProvider()
+
+    result = sync.run_cycle()
+
+    assert result.status == "applied"
+    assert owui.get_function("td_knowledge_attribution") is not None
+    assert owui.account_banner is not None  # the banner step still ran
+
+
+class _StaticProvider:
+    def __call__(self, platform):
+        return "class Filter: pass\n"
+
+    def gateway_version(self, platform):
+        return None
+
+    def skills(self, platform):
+        return [{"id": "x"}]
+
+
+def test_main_loop_sets_up_owui_when_the_manifest_fails(tmp_path, monkeypatch):
+    """An anonymous stack over its weekly limit (429) still gets its filter."""
+    import knowledge_base_sync.__main__ as main_mod
+    from knowledge_base_sync.manifest import ManifestFetchError
+
+    calls = []
+
+    class FakeSync:
+        stack_update = None
+
+        def run_cycle(self):
+            raise ManifestFetchError("knowledge API rate limit reached (429)")
+
+        def converge_owui(self):
+            calls.append("converge")
+
+    cfg = make_config(tmp_path, knowledge_api_key="")
+    monkeypatch.setattr(main_mod, "load_config", lambda: cfg)
+    monkeypatch.setattr(main_mod, "build_synchronizer", lambda c, s: FakeSync())
+    monkeypatch.setattr(main_mod, "HealthServer", lambda *a, **kw: type(
+        "H", (), {"start": lambda self: None, "stop": lambda self: None})())
+
+    def stop_after_first_sleep(_s):
+        raise SystemExit(0)
+    monkeypatch.setattr(main_mod.time, "sleep", stop_after_first_sleep)
+
+    with pytest.raises(SystemExit):
+        main_mod.main()
+    assert calls == ["converge"]

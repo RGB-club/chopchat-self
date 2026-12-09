@@ -42,6 +42,17 @@ jobs:
 
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
 
+      # The exact agent version (agent/src/knowledge_base_sync/__init__.py)
+      # becomes an image tag, so compose.yaml can pin it: a stack release then
+      # names the agent it was tested with, and rolling back the repo rolls
+      # back the agent. v0.3 stays as the moving tag older stacks use.
+      - name: Agent version
+        id: version
+        run: |
+          v=$(python -c "import re,pathlib;print(re.search(r'__version__ = \"([^\"]+)\"', pathlib.Path('agent/src/knowledge_base_sync/__init__.py').read_text()).group(1))")
+          test -n "$v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
       - name: Docker meta
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -50,6 +61,7 @@ jobs:
           tags: |
             type=raw,value=v0.3,enable=${{ github.event_name == 'release' || github.ref == 'refs/heads/main' }}
             type=raw,value=latest,enable=${{ github.event_name == 'release' }}
+            type=raw,value=v${{ steps.version.outputs.version }},enable=${{ github.event_name == 'release' || github.ref == 'refs/heads/main' }}
             type=sha,prefix=v0.3-
 
       - name: Build and push

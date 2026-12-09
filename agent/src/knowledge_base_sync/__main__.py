@@ -47,7 +47,7 @@ def build_synchronizer(cfg: Config, state: StateStore) -> KnowledgeSynchronizer:
             email=cfg.openwebui_admin_email,
             password=cfg.openwebui_admin_password,
             timeout=cfg.http_timeout,
-            ready_timeout=300,
+            ready_timeout=600,
         )
     else:
         logger.info(
@@ -63,6 +63,14 @@ def check_managed_inference(sync: KnowledgeSynchronizer) -> None:
         sync.ensure_managed_inference()
     except Exception:  # noqa: BLE001 — the knowledge loop must keep running
         logger.exception("managed inference check failed")
+
+
+def converge_owui(sync: KnowledgeSynchronizer) -> None:
+    """The Open WebUI setup outside a cycle; never raises."""
+    try:
+        sync.converge_owui()
+    except Exception:  # noqa: BLE001 — the knowledge loop must keep running
+        logger.exception("owui setup failed")
 
 
 def next_delay(consecutive_failures: int, cfg: Config, idle: bool = False) -> float:
@@ -116,6 +124,9 @@ def main() -> int:
             idle_remaining = max(0, idle_remaining - BOOTSTRAP_IDLE_SECONDS)
             if idle_remaining <= 0:
                 logger.info("bootstrap reminder: %s", cfg.no_key_hint)
+            # Daily, without the manifest (no anonymous pull is spent): repairs
+            # a filter or connection that could not be installed at start.
+            converge_owui(sync)
         elif bootstrap_pending:
             try:
                 result = sync.run_cycle()
@@ -161,6 +172,13 @@ def main() -> int:
                 failures += 1
                 status.update(status="error", last_error=f"unexpected: {exc}")
                 logger.exception("cycle crashed (attempt %d)", failures)
+
+        if failures and not stopping:
+            # The cycle failed before (or while) setting up Open WebUI. That
+            # setup needs no manifest: a stack over its anonymous limit, or
+            # with chopchat.io unreachable, still gets its filter and the
+            # plugin window's connections.
+            converge_owui(sync)
 
         delay = next_delay(failures, cfg, idle=idle_bootstrap)
         logger.info("next cycle in %.0fs", delay)

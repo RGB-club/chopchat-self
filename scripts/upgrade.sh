@@ -82,10 +82,19 @@ else
   # migrated database does not open on an older release, so keep a copy that
   # a rollback can restore (see docs/upgrades.md → Rolling back).
   backup="owui-webui-$(date +%Y%m%d-%H%M%S).db"
+  # Open WebUI runs SQLite in WAL mode: recent writes sit in webui.db-wal, so
+  # a plain copy of webui.db can miss them. SQLite's online backup (run in the
+  # container, which has Python) writes one consistent file; the plain copy
+  # stays as the fallback for a stopped container.
+  sqlite_backup="import sqlite3; s = sqlite3.connect('/app/backend/data/webui.db'); d = sqlite3.connect('/tmp/webui-backup.db'); s.backup(d); d.close(); s.close()"
   if [ "$DRY_RUN" = "1" ]; then
     echo "would copy the OWUI SQLite database to ./$backup"
-  elif docker compose cp open-webui:/app/backend/data/webui.db "./$backup" 2>/dev/null; then
+  elif docker compose exec -T open-webui python -c "$sqlite_backup" >/dev/null 2>&1 \
+      && docker compose cp open-webui:/tmp/webui-backup.db "./$backup" 2>/dev/null; then
+    docker compose exec -T open-webui rm -f /tmp/webui-backup.db >/dev/null 2>&1 || true
     say "OWUI database backed up to ./$backup"
+  elif docker compose cp open-webui:/app/backend/data/webui.db "./$backup" 2>/dev/null; then
+    say "OWUI database copied to ./$backup (container stopped: plain copy)"
   else
     warn "could not copy the OWUI database (first install, or the container is"
     warn "gone) — continuing without a backup."
@@ -161,10 +170,19 @@ docker compose up -d --remove-orphans
 
 # ── 6. post-checks ────────────────────────────────────────────────────────────
 say "post-checks"
+# The port the stack publishes: .env's GATEWAY_PORT (compose reads it from
+# there, the shell does not), else the default.
+GATEWAY_PORT=$(sed -n 's/^GATEWAY_PORT=//p' .env | tail -n 1 | tr -d '\r"'"'")
 GATEWAY_PORT="${GATEWAY_PORT:-8001}"
 if command -v curl >/dev/null 2>&1; then
   echo "gateway /health:"
-  curl -fsS "http://127.0.0.1:${GATEWAY_PORT}/health" && echo
+  # A recreated gateway needs a few seconds before it answers.
+  ok=0
+  for _ in $(seq 1 30); do
+    if curl -fsS "http://127.0.0.1:${GATEWAY_PORT}/health" 2>/dev/null; then ok=1; echo; break; fi
+    sleep 2
+  done
+  [ "$ok" = "1" ] || warn "gateway did not answer on port ${GATEWAY_PORT} within 60s — docker compose logs knowledge-gateway"
 else
   warn "curl not found — check http://127.0.0.1:${GATEWAY_PORT}/health manually"
 fi

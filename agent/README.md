@@ -40,7 +40,7 @@ Handled by `.github/workflows/publish-agent.yml` (tests → GHCR `v0.3` tag on
 main, `latest` on releases). Manual build:
 
 ```bash
-docker build -t ghcr.io/rgb-club/knowledge-base-sync-chopchat:v0.3 .
+docker build -t ghcr.io/rgb-club/knowledge-base-sync-chopchat:dev .
 ```
 
 ## Configuration (environment)

@@ -111,10 +111,7 @@ class KnowledgeSynchronizer:
             # the model pull (ollama-init or a previous cycle) ever failed,
             # the next weekly check repairs it with a cheap /api/tags call.
             self.ensure_embedding_model(manifest)
-            self.ensure_functions()
-            self.ensure_window_connections()
-            self.ensure_account_banner()
-            self.ensure_managed_inference()
+            self.converge_owui()
             return SyncResult("up_to_date", f"version {manifest.version} already applied")
 
         # Gate BEFORE anything is written: a stack that is too old for this
@@ -127,14 +124,25 @@ class KnowledgeSynchronizer:
         physical = self.restore(manifest)
         self.swap_alias(manifest.collection, physical)
         self.prune(manifest.collection, physical)
-        self.ensure_functions()
-        self.ensure_window_connections()
-        self.ensure_account_banner()
-        self.ensure_managed_inference()
-
         self.state.save(applied_version=manifest.version, applied_collection=physical)
+        self.converge_owui()
         logger.info("sync: applied %s → %s", manifest.version, physical)
         return SyncResult("applied", physical)
+
+    def converge_owui(self) -> None:
+        """Everything this agent sets up in Open WebUI: the retrieval filter
+        and skills, the plugin window's connections, the account banner and
+        the managed-inference connection. None of it needs the manifest, so
+        the main loop also runs it when a cycle fails (an anonymous stack
+        over its weekly manifest limit, chopchat.io unreachable): a fresh or
+        updated stack still gets its filter and connections. Each step is
+        best-effort; one failing never stops the others or the cycle."""
+        for step in (self.ensure_functions, self.ensure_window_connections,
+                     self.ensure_account_banner, self.ensure_managed_inference):
+            try:
+                step()
+            except Exception:  # noqa: BLE001 — chat works without any one of them
+                logger.exception("owui: %s failed (chat still works)", step.__name__)
 
     def ensure_functions(self) -> None:
         if self.openwebui is None:
@@ -364,9 +372,13 @@ class KnowledgeSynchronizer:
             self.qdrant.recover_from_url(physical, manifest.download_url)
         else:
             path = self._download_verified(manifest)
-            with open(path, "rb") as fh:
-                self.qdrant.upload_snapshot(physical, fh, Path(path).name)
-            Path(path).unlink(missing_ok=True)
+            try:
+                with open(path, "rb") as fh:
+                    self.qdrant.upload_snapshot(physical, fh, Path(path).name)
+            finally:
+                # A failed upload must not leave the ~0.5 GB file in the
+                # container for every retry.
+                Path(path).unlink(missing_ok=True)
 
         self.qdrant.wait_collection_green(physical, timeout_s=GREEN_WAIT_SECONDS)
         return physical

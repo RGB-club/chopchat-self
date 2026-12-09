@@ -10,6 +10,50 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
+## [0.4.6] — 2026-12-09
+
+### Fixed
+
+- **Managed inference installs again** (knowledge-base-sync `v0.3.10`). The agent wrote
+  the connection to `POST /openai/config`, which Open WebUI 0.13 does not have (it is
+  `POST /openai/config/update`), so turning on *managed inference* in the dashboard
+  added nothing and turning it off removed nothing. Open WebUI's OpenAI on/off switch
+  is now sent back as stored.
+- **The agent signs in to Open WebUI again when its sign-in expires.** Open WebUI's
+  tokens last four weeks; after that, an agent that had been running for four weeks
+  failed every Open WebUI call (filter, connections, banner, managed inference) until
+  it was restarted.
+- **The filter and the plugin window's connections are installed even when the
+  manifest cannot be fetched**: a keyless stack over its weekly anonymous limit
+  (`429`) or with chopchat.io unreachable. A keyless stack also repeats this setup
+  once a day while it idles, so one that started before Open WebUI was ready repairs
+  itself without a restart. Each step runs on its own; one failing no longer skips
+  the others.
+- A snapshot whose upload into Qdrant fails no longer leaves its download (~0.5 GB)
+  inside the container for every retry.
+- `scripts/upgrade.sh` backs up Open WebUI's database with SQLite's online backup.
+  Open WebUI writes in WAL mode, so the plain file copy could miss the latest chats
+  and settings. Its post-check uses `GATEWAY_PORT` from `.env` and waits for a
+  recreated gateway.
+- A wrong `WEBUI_ADMIN_PASSWORD` now says in the log that it must match the admin
+  account Open WebUI created on its first start.
+
+### Changed
+
+- **`compose.yaml` pins the exact agent image** (`knowledge-base-sync-chopchat:v0.3.10`)
+  instead of the moving `v0.3` tag, so a stack release names the agent it was tested
+  with, and `git checkout <tag>` rolls the agent back too. `v0.3` keeps moving for
+  older checkouts.
+- README: the plugin's chat window needs plugin **0.7.0** or later (0.6.1 and older
+  no longer get the TDMCP tools; see 0.4.2). Version tables in docs/upgrades.md and
+  docs/verify-images.md match this release.
+
+### Upgrade notes
+
+- **Update before Sunday 2026-12-13** if you installed before 2026-12-01: older agents
+  do not trust the new manifest key (0.4.3) and stop taking new knowledge snapshots.
+  `git pull --ff-only && ./scripts/upgrade.sh`.
+
 ## [0.4.5] — 2026-12-01
 
 ### Fixed

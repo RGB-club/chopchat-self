@@ -24,11 +24,11 @@ to configure (see the README). This page is about the container images.
 With [cosign](https://docs.sigstore.dev/cosign/installation/) installed:
 
 ```bash
-cosign verify ghcr.io/rgb-club/knowledge-gateway:v0.3.5 \
+cosign verify ghcr.io/rgb-club/knowledge-gateway:v0.3.6 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp 'https://github.com/RGB-club/rag-pipeline/.github/workflows/publish-images.yml@.*'
 
-cosign verify ghcr.io/rgb-club/rerank-service:v0.3.5 \
+cosign verify ghcr.io/rgb-club/rerank-service:v0.3.6 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp 'https://github.com/RGB-club/rag-pipeline/.github/workflows/publish-images.yml@.*'
 
@@ -36,11 +36,11 @@ cosign verify ghcr.io/rgb-club/chopchat-owui:v0.13.5-1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp 'https://github.com/RGB-club/platform-infra/.github/workflows/publish-owui.yml@.*'
 
-cosign verify ghcr.io/rgb-club/chopchat-relay:v0.1.1 \
+cosign verify ghcr.io/rgb-club/chopchat-relay:v0.1.2 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp 'https://github.com/RGB-club/platform-infra/.github/workflows/publish-relay.yml@.*'
 
-cosign verify ghcr.io/rgb-club/knowledge-base-sync-chopchat:v0.3 \
+cosign verify ghcr.io/rgb-club/knowledge-base-sync-chopchat:v0.3.10 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp 'https://github.com/RGB-club/chopchat-self/.github/workflows/publish-agent.yml@.*'
 ```
@@ -54,7 +54,7 @@ A tag is mutable (it can be re-pointed); a digest is the exact bytes. After
 verifying, pin the images your stack runs:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/rgb-club/knowledge-gateway:v0.3.5 | grep -i digest
+docker buildx imagetools inspect ghcr.io/rgb-club/knowledge-gateway:v0.3.6 | grep -i digest
 # Digest: sha256:…
 ```
 

@@ -264,17 +264,20 @@ def test_account_banner_api_failure_is_non_fatal():
 
 
 MANAGED = "/openai/config"
+# Open WebUI's only write route for OpenAI connections; a POST to
+# /openai/config falls through to its API passthrough and is refused.
+MANAGED_WRITE = "/openai/config/update"
 
 
 def _openai_posts(session):
-    return [c[2].get("json") for c in session.calls if c[0] == "POST" and c[1].endswith(MANAGED)]
+    return [c[2].get("json") for c in session.calls if c[0] == "POST" and c[1].endswith(MANAGED_WRITE)]
 
 
 def test_managed_inference_connection_is_added():
     s = StubSession()
     s.route("GET", MANAGED, StubResponse(
         {"OPENAI_API_BASE_URLS": [], "OPENAI_API_KEYS": [], "OPENAI_API_CONFIGS": {}}))
-    s.route("POST", MANAGED, StubResponse({}))
+    s.route("POST", MANAGED_WRITE, StubResponse({}))
 
     changed = make_admin(s).ensure_managed_inference_connection("https://edge.test/", "nak_vvvv_x")
 
@@ -292,7 +295,7 @@ def test_managed_inference_connection_preserves_existing():
         "OPENAI_API_KEYS": ["master"],
         "OPENAI_API_CONFIGS": {"0": {"enable": True, "prefix_id": "byok"}},
     }))
-    s.route("POST", MANAGED, StubResponse({}))
+    s.route("POST", MANAGED_WRITE, StubResponse({}))
 
     make_admin(s).ensure_managed_inference_connection("https://edge.test", "nak_vvvv_x")
 
@@ -300,6 +303,22 @@ def test_managed_inference_connection_preserves_existing():
     assert body["OPENAI_API_BASE_URLS"] == ["https://byok.internal/v1", "https://edge.test/v1"]
     assert body["OPENAI_API_KEYS"] == ["master", "nak_vvvv_x"]
     assert body["OPENAI_API_CONFIGS"]["0"]["prefix_id"] == "byok"
+    # Open WebUI stores the form's switch as sent (None too): send it back.
+    assert body["ENABLE_OPENAI_API"] is True
+
+
+def test_managed_inference_keeps_a_switched_off_openai_api():
+    s = StubSession()
+    s.route("GET", MANAGED, StubResponse({
+        "ENABLE_OPENAI_API": False,
+        "OPENAI_API_BASE_URLS": [], "OPENAI_API_KEYS": [], "OPENAI_API_CONFIGS": {},
+    }))
+    s.route("POST", MANAGED_WRITE, StubResponse({}))
+
+    make_admin(s).ensure_managed_inference_connection("https://edge.test", "nak_vvvv_x")
+
+    (body,) = _openai_posts(s)
+    assert body["ENABLE_OPENAI_API"] is False
 
 
 def test_managed_inference_connection_is_idempotent():
@@ -321,7 +340,7 @@ def test_managed_inference_connection_is_removed_and_others_keep_their_settings(
         "OPENAI_API_KEYS": ["nak_vvvv_x", "lm-studio"],
         "OPENAI_API_CONFIGS": {"0": {"enable": True}, "1": {"enable": True, "prefix_id": "lm"}},
     }))
-    s.route("POST", MANAGED, StubResponse({}))
+    s.route("POST", MANAGED_WRITE, StubResponse({}))
 
     assert make_admin(s).remove_managed_inference_connection("https://edge.test") is True
 
@@ -338,7 +357,7 @@ def test_managed_inference_connection_is_found_by_the_account_key():
         "OPENAI_API_KEYS": ["sk-own", "nak_vvvv_x"],
         "OPENAI_API_CONFIGS": {},
     }))
-    s.route("POST", MANAGED, StubResponse({}))
+    s.route("POST", MANAGED_WRITE, StubResponse({}))
 
     assert make_admin(s).remove_managed_inference_connection("", "nak_vvvv_x") is True
     (body,) = _openai_posts(s)
@@ -361,6 +380,29 @@ def test_managed_inference_connection_empty_is_a_noop():
     s = StubSession()
     assert make_admin(s).ensure_managed_inference_connection("", "nak_vvvv_x") is False
     assert s.calls == []
+
+
+# ── An expired sign-in ───────────────────────────────────────────────────────
+
+
+def test_expired_token_signs_in_again_once():
+    s = StubSession()
+    s.route("GET", "/api/v1/configs/banners",
+            StubResponse(None, status_code=401, text="expired"), StubResponse([]))
+    s.signin_response = StubResponse({"token": "jwt-1"})
+    admin = make_admin(s)
+
+    assert admin._request("GET", "/api/v1/configs/banners") == []
+    signins = [c for c in s.calls if c[1].endswith("/auths/signin")]
+    assert len(signins) == 2
+
+
+def test_a_second_401_is_an_error():
+    s = StubSession()
+    s.route("GET", "/api/v1/configs/banners", StubResponse(None, status_code=401, text="no"))
+    with pytest.raises(OpenWebUIError, match="401"):
+        make_admin(s)._request("GET", "/api/v1/configs/banners")
+    assert len([c for c in s.calls if c[1].endswith("/auths/signin")]) == 2
 
 
 # ── Waiting for Open WebUI on a fresh start ─────────────────────────────────
