@@ -648,3 +648,17 @@ def test_main_loop_sets_up_owui_when_the_manifest_fails(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         main_mod.main()
     assert calls == ["converge"]
+
+
+def test_keyless_openai_default_is_checked_once_per_stack(tmp_path, monkeypatch):
+    raw = make_manifest_raw()
+    owui = FakeOpenWebUI()
+    cfg, state, sync = make_sync(tmp_path, raw=raw, openwebui=owui, monkeypatch=monkeypatch)
+    sync._filter_provider = _StaticProvider()
+
+    sync.run_cycle()
+    sync.run_cycle()
+    sync.converge_owui()
+
+    assert owui.openai_default_checks == 1
+    assert state.get("openai_default_checked") is True

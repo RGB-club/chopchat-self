@@ -407,6 +407,34 @@ class OpenWebUIAdmin:
         logger.info("owui: managed-inference connection removed")
         return True
 
+    OPENAI_DEFAULT_URL = "https://api.openai.com/v1"
+
+    def remove_keyless_openai_default(self) -> bool:
+        """Remove the keyless ``https://api.openai.com/v1`` connection Open
+        WebUI seeds on its first start.
+
+        Without a key it can only fail, and Open WebUI asks it on every model
+        list: a 401 at best, on an offline or firewalled machine a wait for the
+        timeout before the model picker fills. Only that entry, only while it
+        has no key; adding OpenAI later is the "+" in Admin → Connections
+        (README). Returns True when it was removed; raises OpenWebUIError.
+        """
+        stored = self._request("GET", "/openai/config")
+        stored = stored if isinstance(stored, dict) else {}
+        urls = list(stored.get("OPENAI_API_BASE_URLS") or [])
+        keys = list(stored.get("OPENAI_API_KEYS") or [])
+        configs = dict(stored.get("OPENAI_API_CONFIGS") or {})
+        keys += [""] * (len(urls) - len(keys))
+        keep = [i for i, url in enumerate(urls)
+                if not (str(url).rstrip("/") == self.OPENAI_DEFAULT_URL and not str(keys[i]).strip())]
+        if len(keep) == len(urls):
+            return False
+        new_configs = {str(n): configs[str(i)] for n, i in enumerate(keep) if str(i) in configs}
+        self._write_openai_config(stored, [urls[i] for i in keep], [keys[i] for i in keep], new_configs)
+        logger.info("owui: removed Open WebUI's keyless default OpenAI connection "
+                    "(add OpenAI with your key under Admin → Settings → Connections)")
+        return True
+
     # ── Platform skills ──────────────────────────────────────────────────────
     # Same rules as the hosted installer (rag-pipeline install_owui_filters.py):
     # created readable by every user, updated in place (OWUI keeps no new

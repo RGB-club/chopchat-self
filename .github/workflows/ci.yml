@@ -1,0 +1,57 @@
+name: CI
+
+# Pull requests and on demand (Actions minutes are kept low on purpose). A
+# push to main that changes compose.yaml runs only the image check (seconds):
+# a pin to a tag that was never published breaks every new install.
+# Pushes touching agent/** are covered by publish-agent.yml (tests, build,
+# then the same image check).
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["compose.yaml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  agent-tests:
+    if: ${{ github.event_name != 'push' && github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Test
+        run: |
+          cd agent
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          pytest
+
+  stack:
+    if: ${{ github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: compose config (default and studio profile, from the examples)
+        run: |
+          cp .env.example .env
+          cp .env.studio.example .env.studio
+          docker compose config -q
+          docker compose --profile studio config -q
+      - name: upgrade.sh parses and is executable
+        run: |
+          bash -n scripts/upgrade.sh
+          test -x scripts/upgrade.sh
+      - name: every image pulls anonymously
+        run: |
+          docker compose --profile studio config --images | sort -u \
+            | xargs python3 scripts/check-images.py

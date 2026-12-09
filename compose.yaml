@@ -133,6 +133,16 @@ services:
         condition: service_completed_successfully
       knowledge-base-sync:
         condition: service_started
+      # Studio profile only: with .env.studio Open WebUI's first start runs
+      # its migrations against Postgres, so it waits for a healthy database
+      # instead of crash-looping until one answers. required: false — in the
+      # default profile these services don't exist and nothing waits.
+      postgres:
+        condition: service_healthy
+        required: false
+      valkey:
+        condition: service_healthy
+        required: false
     networks:
       - stack
 
@@ -457,7 +467,8 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U owui -d openwebui"]
+      # The user and database .env.studio names (env_file above).
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER:-owui}\" -d \"$${POSTGRES_DB:-openwebui}\""]
       interval: 10s
       timeout: 5s
       retries: 5

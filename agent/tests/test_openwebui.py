@@ -463,3 +463,35 @@ def test_no_wait_by_default():
     admin = make_admin(s)
     admin._auth_headers()
     assert s.health_calls == 0
+
+
+# ── Open WebUI's keyless default OpenAI connection ───────────────────────────
+
+
+def test_keyless_openai_default_is_removed_and_others_move_up():
+    s = StubSession()
+    s.route("GET", MANAGED, StubResponse({
+        "ENABLE_OPENAI_API": True,
+        "OPENAI_API_BASE_URLS": ["https://api.openai.com/v1", "http://relay:8081/w/llm/v1"],
+        "OPENAI_API_KEYS": ["", "relay-key"],
+        "OPENAI_API_CONFIGS": {"1": {"enable": True, "prefix_id": ""}},
+    }))
+    s.route("POST", MANAGED_WRITE, StubResponse({}))
+
+    assert make_admin(s).remove_keyless_openai_default() is True
+    (body,) = _openai_posts(s)
+    assert body["OPENAI_API_BASE_URLS"] == ["http://relay:8081/w/llm/v1"]
+    assert body["OPENAI_API_KEYS"] == ["relay-key"]
+    assert body["OPENAI_API_CONFIGS"] == {"0": {"enable": True, "prefix_id": ""}}
+    assert body["ENABLE_OPENAI_API"] is True
+
+
+def test_openai_with_a_key_is_kept():
+    s = StubSession()
+    s.route("GET", MANAGED, StubResponse({
+        "OPENAI_API_BASE_URLS": ["https://api.openai.com/v1"],
+        "OPENAI_API_KEYS": ["sk-mine"],
+        "OPENAI_API_CONFIGS": {},
+    }))
+    assert make_admin(s).remove_keyless_openai_default() is False
+    assert not _openai_posts(s)

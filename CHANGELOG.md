@@ -49,6 +49,20 @@ against it for new options.
 - README: the plugin's chat window needs plugin **0.7.0** or later (0.6.1 and older
   no longer get the TDMCP tools; see 0.4.2). Version tables in docs/upgrades.md and
   docs/verify-images.md match this release.
+- **Open WebUI's keyless default OpenAI connection is removed, once.** Open WebUI
+  seeds `https://api.openai.com/v1` without a key and asks it on every model list: a
+  401 at best, and on an offline or firewalled machine a wait before the model picker
+  fills. knowledge-base-sync removes that one entry once per stack, only while it has
+  no key. Add OpenAI with your key under *Admin Settings → Connections → +*.
+- **Studio profile:** Open WebUI waits for a healthy Postgres and Valkey on start
+  (no crash-loop while the database comes up), and the Postgres healthcheck uses
+  `POSTGRES_USER` / `POSTGRES_DB` from `.env.studio`. The default profile is
+  unchanged.
+- README: the anonymous limit is 8 checks per week per public IP address, shared by
+  every machine behind it; studios should add a free key from the start.
+- CI: pull requests run the agent tests, validate `compose.yaml` (both profiles) and
+  check that every image it names pulls without a login; a push that changes
+  `compose.yaml`, and every agent publish, runs the image check too.
 
 ### Upgrade notes
 

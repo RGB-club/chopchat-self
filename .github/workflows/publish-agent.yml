@@ -77,3 +77,14 @@ jobs:
 
       - name: Sign knowledge-base-sync (keyless)
         run: cosign sign --yes ghcr.io/rgb-club/knowledge-base-sync-chopchat@${{ steps.build.outputs.digest }}
+
+      # The stack must install for everyone after this push: every image
+      # compose.yaml names (the agent tag just pushed included) has to pull
+      # without a login. The check asks the registries anonymously, whatever
+      # this runner is logged in to.
+      - name: Every compose image pulls anonymously
+        run: |
+          cp .env.example .env
+          cp .env.studio.example .env.studio
+          docker compose --profile studio config --images | sort -u \
+            | xargs python3 scripts/check-images.py

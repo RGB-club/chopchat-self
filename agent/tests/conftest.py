@@ -149,6 +149,10 @@ class FakeOpenWebUI:
         self.managed = (base_url, api_key)
         return True
 
+    def remove_keyless_openai_default(self):
+        self.openai_default_checks = getattr(self, "openai_default_checks", 0) + 1
+        return True
+
     def remove_managed_inference_connection(self, base_url="", api_key=""):
         self.managed_removed = (base_url, api_key)
         self.managed = None

@@ -211,6 +211,10 @@ Details, version pins and rollback: [docs/upgrades.md](docs/upgrades.md).
 
 ### Automatic knowledge updates
 
+Several machines on one network, or restarting often while you set up? Add
+the key from the start: without one, all machines behind your public IP
+address share 8 knowledge checks a week.
+
 Without a key the stack downloads the knowledge once and then waits:
 `docker compose restart knowledge-base-sync` checks for a newer snapshot. For
 weekly updates on their own:
@@ -235,7 +239,7 @@ dashboard on chopchat.io. Set `DASHBOARD_URL=` (empty) in `.env` to hide it.
 | No **Contributors** chip, answers ignore the forum | the filter isn't installed: check `WEBUI_ADMIN_PASSWORD` in `.env`, then `docker compose logs knowledge-base-sync \| grep owui`. It must match the admin password **at first start**; changing it later in `.env` doesn't change it in Open WebUI |
 | Model picker is empty | no chat model connected yet, see [Connect a chat model](#connect-a-chat-model) |
 | Local Ollama/LM Studio models don't appear (Linux) | the server listens on loopback only, see [Ollama or LM Studio](#ollama-or-lm-studio-on-this-machine) |
-| `429` in the sync log | the anonymous download limit (per IP per week) is used up: wait, or add a free key |
+| `429` in the sync log | the anonymous limit is used up: 8 checks per week per public IP address, and every start of `knowledge-base-sync` counts. Everyone behind the same address (a studio, a university) shares it. Add a free key ([Automatic knowledge updates](#automatic-knowledge-updates)) or wait until Monday. Chat keeps the knowledge it has |
 | `ollama-init` exited with an error | the embedding model couldn't be downloaded (network/proxy): `docker compose up -d` retries |
 | The plugin's **This PC** card says it cannot link | check `CHOPCHAT_LINK_URL` in the plugin's `.env` (http on `127.0.0.1` or `localhost` only, or https) and that the relay runs: `docker compose ps relay`. The chat must be open at the address in `OWUI_URL` (the relay accepts links from `localhost:3100` and `127.0.0.1:3100`, or your `WEBUI_PORT`) |
 | Not enough memory, slow answers | set `KNOWLEDGE_RERANK_PROVIDER=none` in `.env` and `docker compose stop rerank` ([docs/reranking.md](docs/reranking.md)) |

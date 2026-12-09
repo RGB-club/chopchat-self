@@ -137,12 +137,26 @@ class KnowledgeSynchronizer:
         over its weekly manifest limit, chopchat.io unreachable): a fresh or
         updated stack still gets its filter and connections. Each step is
         best-effort; one failing never stops the others or the cycle."""
-        for step in (self.ensure_functions, self.ensure_window_connections,
-                     self.ensure_account_banner, self.ensure_managed_inference):
+        for step in (self.ensure_functions, self.ensure_no_keyless_openai_default,
+                     self.ensure_window_connections, self.ensure_account_banner,
+                     self.ensure_managed_inference):
             try:
                 step()
             except Exception:  # noqa: BLE001 — chat works without any one of them
                 logger.exception("owui: %s failed (chat still works)", step.__name__)
+
+    def ensure_no_keyless_openai_default(self) -> None:
+        """Once per stack: drop the keyless api.openai.com connection Open WebUI
+        seeds (openwebui.remove_keyless_openai_default). Remembered in the
+        state file, so a keyless entry an admin adds back on purpose stays."""
+        if self.openwebui is None or self.state.get("openai_default_checked"):
+            return
+        try:
+            self.openwebui.remove_keyless_openai_default()
+        except OpenWebUIError as exc:
+            logger.warning("owui: could not check the default OpenAI connection (%s) — next cycle retries", exc)
+            return
+        self.state.save(openai_default_checked=True)
 
     def ensure_functions(self) -> None:
         if self.openwebui is None:
