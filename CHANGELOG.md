@@ -10,6 +10,16 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
+## [Unreleased]
+
+### Security
+
+- **Open WebUI no longer uses the `orjson` library to read requests and write
+  responses** (`ENABLE_ORJSON: "False"` in `compose.yaml`). `orjson` has open security
+  advisories, one of them critical (GHSA-x24x-6cph-g679), and no fixed release yet.
+  Open WebUI uses Python's own JSON module instead; chats and settings stay as they
+  are. We will switch it back on once a fixed version is out.
+
 ## [0.4.7] — 2026-12-09
 
 Update before (or together with) the TouchDesigner plugin **0.7.1**: with 0.7.1 and

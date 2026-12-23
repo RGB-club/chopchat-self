@@ -43,7 +43,9 @@ services:
       WEBUI_NAME:                "${WEBUI_NAME:-Open WebUI}"
       ENABLE_SIGNUP:             "false"
       DEFAULT_USER_ROLE:         "pending"
-      ENABLE_ORJSON:             "True"
+      # Off: orjson has open security advisories without a fixed release; Open
+      # WebUI then reads and writes JSON with Python's own json module.
+      ENABLE_ORJSON:             "False"
 
       # ── Branded starter cards on a fresh chat (the "Suggested" row). First
       # boot only — an existing database keeps its saved suggestions; change
