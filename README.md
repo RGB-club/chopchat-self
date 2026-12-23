@@ -1,5 +1,8 @@
 # ChopChat self-host
 
+[![Website](https://img.shields.io/badge/website-chopchat.io-f6cb70?labelColor=0b1020)](https://chopchat.io)
+[![Discord](https://img.shields.io/badge/Discord-join%20us-5865F2?logo=discord&logoColor=white)](https://discord.gg/Zc4A6JSNZv)
+
 **ChopChat is a TouchDesigner chat assistant backed by a community knowledge
 base**: forum threads, the official docs and chat history, searchable by the
 model on every question. This repository runs the whole chat on your own
