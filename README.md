@@ -34,7 +34,7 @@ Contents: [Requirements](#requirements) ·
 | Disk | about **15 GB** free: images 10 GB, knowledge 1 GB (twice that briefly during an update), models 0.4 GB |
 | Memory | **4 GB** RAM available to Docker (the stack idles at about 2 GB), plus whatever a local chat model needs |
 | CPU | any x86-64 or ARM64; no GPU needed |
-| Ports | `3100` (chat), `8001` (knowledge gateway) and `8090` (relay for the plugin), all on `127.0.0.1` only |
+| Ports | `3100` (chat), `8001` (knowledge gateway) and `8090` (relay for the companion), all on `127.0.0.1` only |
 | Network | outbound HTTPS to `ghcr.io`, Docker Hub, `ollama.com`, `huggingface.co` and `chopchat.io` on first start |
 
 `scripts/upgrade.sh` is a bash script: on Windows run it from Git Bash or WSL.
@@ -154,7 +154,7 @@ example a small fast one, open *Admin Settings → Interface → Task Model*:
 | Field | Used for chats with |
 |---|---|
 | **Local Task Model** | models of an Ollama connection, or of a connection marked as local |
-| **External Task Model** | everything else: cloud providers, our models, LM Studio or llama.cpp connections not marked as local, and the plugin's *this PC* models and coding agents |
+| **External Task Model** | everything else: cloud providers, our models, LM Studio or llama.cpp connections not marked as local, and the companion's *this PC* models and coding agents |
 
 *Current Model* (the default) means the chat's own model.
 
@@ -169,16 +169,16 @@ example a small fast one, open *Admin Settings → Interface → Task Model*:
 
 ## Use it from TouchDesigner or your IDE
 
-### The ChopChat plugin
+### The ChopChat companion
 
-The plugin's chat window works with this stack the way it works with the
+The companion's chat window works with this stack the way it works with the
 hosted chat: the chat can use **TDMCP** (inspect and patch the running
 project), **Files** (read and edit your project folder), **coding agents**
 (your own signed-in Claude Code, Codex or GitHub Copilot as the chat model)
 and the **models on this PC** (Ollama, LM Studio). All of it goes through the
 stack's relay on this machine; nothing goes through chopchat.io.
 
-1. Install the plugin (0.7.0 or newer; 0.6.1 and older no longer get the
+1. Install the companion (0.7.0 or newer; 0.6.1 and older no longer get the
    TDMCP tools here) from
    [chopchat.io/downloads](https://chopchat.io/downloads).
 2. Put a `.env` file next to `ChopChat.tox`, or in `chopchat/.env` inside
@@ -193,10 +193,10 @@ stack's relay on this machine; nothing goes through chopchat.io.
    (Changed `WEBUI_PORT` or `RELAY_PORT` in the stack's `.env`? Use those
    ports here.)
 3. Open the chat in TouchDesigner and sign in. The first time you turn on
-   Files, a coding agent or TDMCP, the plugin links this PC to your chat
+   Files, a coding agent or TDMCP, the companion links this PC to your chat
    account by itself; the **This PC** card shows it connected.
 
-Every call through the relay is checked by the plugin on your PC: it answers
+Every call through the relay is checked by the companion on your PC: it answers
 only turns that came from its own chat window, at the access level you set in
 the card. A second user of a studio stack links their own PC with their own
 login and reaches only that PC.
@@ -266,7 +266,7 @@ dashboard on chopchat.io. Set `DASHBOARD_URL=` (empty) in `.env` to hide it.
 | Local Ollama/LM Studio models don't appear (Linux) | the server listens on loopback only, see [Ollama or LM Studio](#ollama-or-lm-studio-on-this-machine) |
 | `429` in the sync log | the anonymous limit is used up: 8 checks per week per public IP address, and every start of `knowledge-base-sync` counts. Everyone behind the same address (a studio, a university) shares it. Add a free key ([Automatic knowledge updates](#automatic-knowledge-updates)) or wait until Monday. Chat keeps the knowledge it has |
 | `ollama-init` exited with an error | the embedding model couldn't be downloaded (network/proxy): `docker compose up -d` retries |
-| The plugin's **This PC** card says it cannot link | check `CHOPCHAT_LINK_URL` in the plugin's `.env` (http on `127.0.0.1` or `localhost` only, or https) and that the relay runs: `docker compose ps relay`. The chat must be open at the address in `OWUI_URL` (the relay accepts links from `localhost:3100` and `127.0.0.1:3100`, or your `WEBUI_PORT`) |
+| The companion's **This PC** card says it cannot link | check `CHOPCHAT_LINK_URL` in the companion's `.env` (http on `127.0.0.1` or `localhost` only, or https) and that the relay runs: `docker compose ps relay`. The chat must be open at the address in `OWUI_URL` (the relay accepts links from `localhost:3100` and `127.0.0.1:3100`, or your `WEBUI_PORT`) |
 | Not enough memory, slow answers | set `KNOWLEDGE_RERANK_PROVIDER=none` in `.env` and `docker compose stop rerank` ([docs/reranking.md](docs/reranking.md)) |
 
 Your knowledge and chats survive restarts and upgrades: they live in Docker
@@ -280,8 +280,8 @@ volumes. `docker compose down -v` deletes them.
                (chat UI)      search + rerank   ──► rerank  (local model)
                    │                            ──► ollama  (embeddings)
                    ▼
-   ChopChat ──► relay          "This PC" for the plugin's chat window:
-   plugin       (local)        TDMCP, Files, coding agents, local models
+   ChopChat  ──► relay         "This PC" for the companion's chat window:
+   companion    (local)        TDMCP, Files, coding agents, local models
 
    knowledge-base-sync ──► downloads signed snapshots into qdrant,
                            installs the filter and connections in open-webui
@@ -297,8 +297,8 @@ volumes. `docker compose down -v` deletes them.
 | `rerank` | local cross-encoder that orders search results (CPU) |
 | `qdrant` | vector database holding the knowledge snapshot (and your own uploads) |
 | `ollama` | computes embeddings for search queries; must match the snapshot's model |
-| `knowledge-base-sync` | downloads, verifies and installs snapshots; keeps the retrieval filter, the plugin window's connections and the embedding model current |
-| `relay` | connects the plugin's chat window on this PC to Open WebUI (TDMCP, Files, coding agents, local models); the same relay the hosted chat uses, without the website. `relay-key` generates its key once |
+| `knowledge-base-sync` | downloads, verifies and installs snapshots; keeps the retrieval filter, the companion's connections and the embedding model current |
+| `relay` | connects the companion's chat window on this PC to Open WebUI (TDMCP, Files, coding agents, local models); the same relay the hosted chat uses, without the website. `relay-key` generates its key once |
 
 What runs elsewhere: the scrapers, the indexing pipeline and the hosted
 contributor payouts. Nothing about your questions leaves your machine; the
