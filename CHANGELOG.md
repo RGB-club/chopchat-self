@@ -10,7 +10,9 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
-## [Unreleased]
+## [0.4.8] — 2026-12-23
+
+A security release: update if anyone but you can reach your Open WebUI.
 
 ### Security
 
@@ -19,6 +21,12 @@ against it for new options.
   advisories, one of them critical (GHSA-x24x-6cph-g679), and no fixed release yet.
   Open WebUI uses Python's own JSON module instead; chats and settings stay as they
   are. We will switch it back on once a fixed version is out.
+
+### Changed
+
+- knowledge-base-sync `v0.3.11` no longer keeps the old 15-second limit for knowledge
+  searches that Open WebUI had stored as a setting, so the next gateway release can
+  raise it. Nothing changes until then, and a limit you set yourself stays.
 
 ## [0.4.7] — 2026-12-09
 

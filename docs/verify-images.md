@@ -40,7 +40,7 @@ cosign verify ghcr.io/rgb-club/chopchat-relay:v0.1.3 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp 'https://github.com/RGB-club/platform-infra/.github/workflows/publish-relay.yml@.*'
 
-cosign verify ghcr.io/rgb-club/knowledge-base-sync-chopchat:v0.3.10 \
+cosign verify ghcr.io/rgb-club/knowledge-base-sync-chopchat:v0.3.11 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp 'https://github.com/RGB-club/chopchat-self/.github/workflows/publish-agent.yml@.*'
 ```
