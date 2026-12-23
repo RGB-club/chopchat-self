@@ -10,6 +10,40 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
+## [0.4.9] — 2026-12-23
+
+The knowledge search fixes the hosted chat got since 1 December (gateway and rerank
+`v0.3.7`, retrieval filter `1.11.8`).
+
+### Fixed
+
+- **Fewer answers without community knowledge.** The minimum score could drop every
+  excerpt for a long or detailed question; the best matches are now kept, and long
+  messages are scored sentence by sentence.
+- Knowledge searches get 25 seconds instead of 15 before the chat answers without them.
+- Pasted code and logs are no longer split into several searches, and a short new
+  question no longer brings up the topic of the previous one.
+- Local models get a smaller prompt, which leaves more of their context for the chat.
+- Long chats with our models (managed inference) cost less: the provider's prompt cache
+  now survives from turn to turn.
+- Messages that need no knowledge search say so in the status line, and a question whose
+  language is unclear is answered in English.
+
+### Changed
+
+- The rerank image contains its model (MiniLM, about 90 MB), so a first start no longer
+  downloads it from Hugging Face.
+- Jev with your own key: version `1.16.0`, with the search decision's threshold
+  calibrated for it. A `REQUERY_SKIP_THRESHOLD` in your `.env` still wins.
+
+### Security
+
+- Rerank image: updated `transformers` and `filelock` (published advisories).
+
+### Docs
+
+- README: which model writes chat titles and follow-up questions, and how to change it.
+
 ## [0.4.8] — 2026-12-23
 
 A security release: update if anyone but you can reach your Open WebUI.

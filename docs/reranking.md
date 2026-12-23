@@ -73,7 +73,7 @@ in search order, and no minimum score applies, so every question gets 12.
 | `KNOWLEDGE_RERANK_FALLBACK_PROVIDER` | `rerank_http` | What serves when the configured reranker fails; `none` = search order |
 | `KNOWLEDGE_RERANK_FAIL_COOLDOWN` | `60` | Seconds a failed reranker is skipped |
 | `KNOWLEDGE_REQUERY_FALLBACK` | `heuristic` | What decides when Jev's search decision fails; `none` = always search |
-| `REQUERY_SKIP_THRESHOLD` | `0.70` | Jev search decision: skip only when Jev is at least this sure |
+| `REQUERY_SKIP_THRESHOLD` | the value calibrated for the Jev version | Jev search decision: skip only when Jev is at least this sure |
 
 ## GPU rerankers
 

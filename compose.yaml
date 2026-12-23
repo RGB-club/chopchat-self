@@ -350,7 +350,7 @@ services:
   # Ports stay on loopback: IDE clients run on this machine, so there is no
   # reason to expose the gateway to the LAN.
   knowledge-gateway:
-    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.6}
+    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.7}
     container_name: chopchat-knowledge-gateway
     restart: unless-stopped
     environment:
@@ -365,7 +365,7 @@ services:
       # This image's version string — reported by /health and the
       # X-Gateway-Version header, where knowledge-base-sync reads it to enforce the
       # manifest's min_gateway_version floor. Bump it with the image tag above.
-      GATEWAY_VERSION:             "${GATEWAY_VERSION:-0.3.6}"
+      GATEWAY_VERSION:             "${GATEWAY_VERSION:-0.3.7}"
       # Attribution writes here and NEVER leaves the box: this image carries
       # no website bridge by default, so local reads pay nobody — the
       # Contributors chip is the only credit self-host produces.
@@ -403,7 +403,7 @@ services:
       # heuristic (never misses a requery); `none` = hard fail-open.
       KNOWLEDGE_REQUERY_PROVIDER:  "${KNOWLEDGE_REQUERY_PROVIDER:-heuristic}"
       KNOWLEDGE_REQUERY_FALLBACK:  "${KNOWLEDGE_REQUERY_FALLBACK:-heuristic}"
-      REQUERY_SKIP_THRESHOLD:      "${REQUERY_SKIP_THRESHOLD:-0.70}"
+      REQUERY_SKIP_THRESHOLD:      "${REQUERY_SKIP_THRESHOLD:-}"
       KNOWLEDGE_ACCOUNT_REQUERY_PROVIDERS: "${KNOWLEDGE_ACCOUNT_REQUERY_PROVIDERS:-jev_noul}"
       # ── Multi-part questions: one search per part ─────────────────────
       # heuristic (default) = rules, no model, nothing leaves the stack.
@@ -439,7 +439,7 @@ services:
   # add qwen3_reranker_4b. Small hosts can stop it and set
   # KNOWLEDGE_RERANK_PROVIDER=none.
   rerank:
-    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.6}
+    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.7}
     container_name: chopchat-rerank
     restart: unless-stopped
     environment:

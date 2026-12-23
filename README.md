@@ -145,6 +145,28 @@ turn it off and the connection is removed again. In this mode your prompts go
 to us and on to the model provider. `MANAGED_INFERENCE_URL=off` in `.env`
 keeps the connection out whatever the dashboard says.
 
+### Chat titles and follow-up questions
+
+Nothing to set up: the model you chat with also writes the chat's title, its
+tags and the suggested follow-up questions. To use another model for that, for
+example a small fast one, open *Admin Settings → Interface → Task Model*:
+
+| Field | Used for chats with |
+|---|---|
+| **Local Task Model** | models of an Ollama connection, or of a connection marked as local |
+| **External Task Model** | everything else: cloud providers, our models, LM Studio or llama.cpp connections not marked as local, and the plugin's *this PC* models and coding agents |
+
+*Current Model* (the default) means the chat's own model.
+
+- The task model reads the last messages of the chat. If chats must stay on
+  this machine, pick a local model in both fields, or leave both on
+  *Current Model*.
+- Coding agents (Claude Code, Codex …) don't write titles or follow-up
+  questions; set an *External Task Model* to get them in those chats.
+- Other users need access to the task model (*Admin Settings → Models*).
+- The switches *Title Generation*, *Follow Up Generation* and *Tags
+  Generation* are on the same page.
+
 ## Use it from TouchDesigner or your IDE
 
 ### The ChopChat plugin
