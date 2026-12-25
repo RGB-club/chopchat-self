@@ -39,6 +39,12 @@ STALE_VALVE_DEFAULTS: dict = {
 }
 
 
+# On our connection's models, so the chat's model picker can tell them from the
+# owner's own ones with the same ids (infra owui/picker/modelSections.ts: keep
+# equal). Open WebUI shows a connection's tags on its models.
+MANAGED_TAG = "managed credits"
+
+
 class OpenWebUIError(RuntimeError):
     pass
 
@@ -352,14 +358,20 @@ class OpenWebUIAdmin:
         target = base_url.rstrip("/") + "/v1"
         if target in urls:
             idx = urls.index(target)
-            if keys[idx] == api_key and configs.get(str(idx), {}).get("enable", True):
+            config = configs.get(str(idx)) or {}
+            if (keys[idx] == api_key and config.get("enable", True)
+                    and MANAGED_TAG in _tag_names(config)):
                 return False
             keys[idx] = api_key
         else:
             idx = len(urls)
             urls.append(target)
             keys.append(api_key)
-        configs[str(idx)] = {**(configs.get(str(idx)) or {}), "enable": True}
+        config = configs.get(str(idx)) or {}
+        tags = list(config.get("tags") or [])
+        if MANAGED_TAG not in _tag_names(config):
+            tags.append({"name": MANAGED_TAG})
+        configs[str(idx)] = {**config, "enable": True, "tags": tags}
 
         try:
             self._write_openai_config(stored, urls, keys, configs)
@@ -616,6 +628,10 @@ class OpenWebUIAdmin:
                               json={**cfg, "TOOL_SEARCH_ALWAYS_LOADED": list(loaded) + missing})
                 out["tool_search"] = "updated"
         return out
+
+
+def _tag_names(config: dict) -> list:
+    return [t.get("name") for t in config.get("tags") or [] if isinstance(t, dict)]
 
 
 def _has(stored: dict | None, wanted: dict) -> bool:

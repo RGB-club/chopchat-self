@@ -349,11 +349,28 @@ def test_managed_inference_connection_is_idempotent():
     s.route("GET", MANAGED, StubResponse({
         "OPENAI_API_BASE_URLS": ["https://edge.test/v1"],
         "OPENAI_API_KEYS": ["nak_vvvv_x"],
-        "OPENAI_API_CONFIGS": {"0": {"enable": True}},
+        "OPENAI_API_CONFIGS": {"0": {"enable": True, "tags": [{"name": "managed credits"}]}},
     }))
 
     assert make_admin(s).ensure_managed_inference_connection("https://edge.test", "nak_vvvv_x") is False
     assert not _openai_posts(s)
+
+
+def test_an_older_managed_connection_gets_the_tag_the_picker_reads():
+    s = StubSession()
+    s.route("GET", MANAGED, StubResponse({
+        "OPENAI_API_BASE_URLS": ["https://openrouter.ai/api/v1", "https://edge.test/v1"],
+        "OPENAI_API_KEYS": ["sk-own", "nak_vvvv_x"],
+        "OPENAI_API_CONFIGS": {"0": {"enable": True}, "1": {"enable": True, "tags": [{"name": "team"}]}},
+    }))
+    s.route("POST", MANAGED_WRITE, StubResponse({}))
+
+    assert make_admin(s).ensure_managed_inference_connection("https://edge.test", "nak_vvvv_x") is True
+    (body,) = _openai_posts(s)
+    assert body["OPENAI_API_CONFIGS"] == {
+        "0": {"enable": True},
+        "1": {"enable": True, "tags": [{"name": "team"}, {"name": "managed credits"}]},
+    }
 
 
 def test_managed_inference_connection_is_removed_and_others_keep_their_settings():
