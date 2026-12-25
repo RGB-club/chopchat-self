@@ -54,7 +54,24 @@ KNOWLEDGE_REQUERY_PROVIDER=jev_noul   # search decision
 
 Apply changes with `docker compose up -d`.
 
-## Option 3: no reranking
+## Option 3: Perplexity's decision model at an EU host (your own key)
+
+`pplx_decider` runs Perplexity's open decision model through Nodion, a German
+gateway that uses EU hosts. In our benchmark it ranked as well as Jev (graded
+NDCG 0.840) for about a quarter of the price, but it is slower: expect about a
+second more per search.
+
+```env
+NODION_API_KEY=your-key
+KNOWLEDGE_RERANK_PROVIDER=pplx_decider    # reranking
+KNOWLEDGE_REQUERY_PROVIDER=pplx_decider   # search decision
+```
+
+Your messages and the excerpts go to Nodion and its host. Everything else
+works as with Jev: the two lines are independent, and a failed call falls back
+to MiniLM and the local rules.
+
+## Option 4: no reranking
 
 For very small hosts:
 
@@ -69,7 +86,7 @@ in search order, and no minimum score applies, so every question gets 12.
 
 | Variable | Default | Effect |
 |---|---|---|
-| `KNOWLEDGE_MIN_RERANK_SCORE` | built-in (`crossencoder_minilm=0.1`, `jev_noul=0.08`) | Minimum raw score. `name=value,...` per model, a bare number for every model, or `off` |
+| `KNOWLEDGE_MIN_RERANK_SCORE` | built-in (`crossencoder_minilm=0.1`, `jev_noul=0.08`, `pplx_decider=0.05`) | Minimum raw score. `name=value,...` per model, a bare number for every model, or `off` |
 | `KNOWLEDGE_RERANK_FALLBACK_PROVIDER` | `rerank_http` | What serves when the configured reranker fails; `none` = search order |
 | `KNOWLEDGE_RERANK_FAIL_COOLDOWN` | `60` | Seconds a failed reranker is skipped |
 | `KNOWLEDGE_REQUERY_FALLBACK` | `heuristic` | What decides when Jev's search decision fails; `none` = always search |

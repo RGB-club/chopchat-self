@@ -141,7 +141,9 @@ Models*, which also controls which users see which model.
 Needs a free account key, see [Automatic knowledge updates](#automatic-knowledge-updates).
 *Managed inference* is on by default for new self-host keys (untick it on the
 key in the dashboard on chopchat.io to turn it off). Within ten minutes the stack adds a connection to our models next to yours;
-turn it off and the connection is removed again. In this mode your prompts go
+turn it off and the connection is removed again. They are the same models at
+the same price as in the hosted chat, and the model picker lists them under
+*Credits*, *Open* and *EU*; models of your own connections are under *This server*. In this mode your prompts go
 to us and on to the model provider. `MANAGED_INFERENCE_URL=off` in `.env`
 keeps the connection out whatever the dashboard says.
 

@@ -396,6 +396,7 @@ services:
       KNOWLEDGE_MIN_RELATIVE_SCORE: "${KNOWLEDGE_MIN_RELATIVE_SCORE:-0.1}"
       KNOWLEDGE_MIN_RERANK_SCORE:  "${KNOWLEDGE_MIN_RERANK_SCORE:-}"
       TYPESAFE_API_KEY:            "${TYPESAFE_API_KEY:-}"
+      NODION_API_KEY:              "${NODION_API_KEY:-}"
       JINA_API_KEY:                "${JINA_API_KEY:-}"
       ZERANK_API_KEY:              "${ZERANK_API_KEY:-}"
       # ── Requery decision (Phase 3) ─────────────────────────────────────
