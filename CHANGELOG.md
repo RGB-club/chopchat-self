@@ -22,8 +22,8 @@ models, faster knowledge searches (Open WebUI `chopchat-owui:v0.13.5-3`, relay
   are under *Credits*, *Open* and *EU*, models on your computers under *This PC*,
   *My PC* and *Team PC*, and models of your own connections under *This server*. Model
   ids stay the same, so chats, presets and defaults keep working.
-- **EU models with managed inference:** DeepSeek V4.1 Flash and Kimi K3.1 Pro run on
-  hosts in the EU, at list price from the same credits.
+- **EU models with managed inference:** DeepSeek V4.1 Flash, GLM 5.3 Flash, Qwen4 35B
+  and Kimi K3.1 Pro run on hosts in the EU, at list price from the same credits.
 - **Another reranker with your own key:** `pplx_decider`, Perplexity's open decision
   model at an EU host. Off by default; see [docs/reranking.md](docs/reranking.md).
 
