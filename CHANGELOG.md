@@ -10,6 +10,45 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
+## [0.5.0] — UNRELEASED
+
+The chat and search work the hosted chat got since 9 December: a new model picker, EU
+models, faster knowledge searches (Open WebUI `chopchat-owui:v0.13.5-3`, relay
+`v0.1.4`, gateway and rerank `v0.3.8`, knowledge-base-sync `v0.3.12`).
+
+### Added
+
+- **A model picker with sections and short names.** With managed inference, our models
+  are under *Credits*, *Open* and *EU*, models on your computers under *This PC*,
+  *My PC* and *Team PC*, and models of your own connections under *This server*. Model
+  ids stay the same, so chats, presets and defaults keep working.
+- **EU models with managed inference:** DeepSeek V4.1 Flash and Kimi K3.1 Pro run on
+  hosts in the EU, at list price from the same credits.
+- **Another reranker with your own key:** `pplx_decider`, Perplexity's open decision
+  model at an EU host. Off by default; see [docs/reranking.md](docs/reranking.md).
+
+### Changed
+
+- **Messages that ask the assistant to do or look at something skip the knowledge
+  search** ("run git status", "which project is open?"), so those answers start sooner.
+  Questions that need know-how still search. The decision is made on your server.
+- Knowledge searches are faster: the official docs are searched beside the forum
+  instead of after it.
+- The MCP servers of a chat connect side by side, not one after the other.
+- The wizard tells your IDE's agent to name the forum threads and docs it used.
+- Voice recordings are deleted as soon as they are transcribed. Stock Open WebUI keeps
+  them.
+
+### Fixed
+
+- **Stop ends the model's answer at once.** Before, the model could go on writing, and
+  costing, for up to 30 seconds.
+- "Model not found" in the middle of an answer that uses tools, when a connection was
+  saved meanwhile.
+- Remote: a short connection drop on the PC no longer ends in an error right away,
+  finished answers no longer look busy for up to 10 seconds, and a coding agent works
+  again after many runs in a row.
+
 ## [0.4.9] — 2026-12-23
 
 The knowledge search fixes the hosted chat got since 1 December (gateway and rerank

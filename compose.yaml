@@ -29,7 +29,7 @@ services:
     # complete user erasure) and no change to its branding or interface: the
     # same server code the hosted chat runs. Built from the pinned upstream
     # release (the version is in the tag); signed (docs/verify-images.md).
-    image: ${OPENWEBUI_IMAGE:-ghcr.io/rgb-club/chopchat-owui:v0.13.5-2}
+    image: ${OPENWEBUI_IMAGE:-ghcr.io/rgb-club/chopchat-owui:v0.13.5-3}
     container_name: chopchat-open-webui
     restart: unless-stopped
     ports:
@@ -216,7 +216,7 @@ services:
   # decision on, which is also what keeps a hosted-style "skip this turn"
   # behaviour (and its budget savings) working here.
   knowledge-base-sync:
-    image: ${KNOWLEDGE_BASE_SYNC_IMAGE:-ghcr.io/rgb-club/knowledge-base-sync-chopchat:v0.3.11}
+    image: ${KNOWLEDGE_BASE_SYNC_IMAGE:-ghcr.io/rgb-club/knowledge-base-sync-chopchat:v0.3.12}
     container_name: chopchat-knowledge-base-sync
     restart: unless-stopped
     environment:
@@ -277,7 +277,7 @@ services:
   # to put in .env. A new key: docker compose down, then
   # docker volume rm chopchat_relay_keys.
   relay-key:
-    image: ${RELAY_IMAGE:-ghcr.io/rgb-club/chopchat-relay:v0.1.3}
+    image: ${RELAY_IMAGE:-ghcr.io/rgb-club/chopchat-relay:v0.1.4}
     container_name: chopchat-relay-key
     restart: "no"
     user: "0"
@@ -307,7 +307,7 @@ services:
   # Remote from a phone is not part of local mode. Public port on loopback
   # only; the private port (8081, Open WebUI) is never published.
   relay:
-    image: ${RELAY_IMAGE:-ghcr.io/rgb-club/chopchat-relay:v0.1.3}
+    image: ${RELAY_IMAGE:-ghcr.io/rgb-club/chopchat-relay:v0.1.4}
     container_name: chopchat-relay
     restart: unless-stopped
     environment:
@@ -350,7 +350,7 @@ services:
   # Ports stay on loopback: IDE clients run on this machine, so there is no
   # reason to expose the gateway to the LAN.
   knowledge-gateway:
-    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.7}
+    image: ${GATEWAY_IMAGE:-ghcr.io/rgb-club/knowledge-gateway:v0.3.8}
     container_name: chopchat-knowledge-gateway
     restart: unless-stopped
     environment:
@@ -365,7 +365,7 @@ services:
       # This image's version string — reported by /health and the
       # X-Gateway-Version header, where knowledge-base-sync reads it to enforce the
       # manifest's min_gateway_version floor. Bump it with the image tag above.
-      GATEWAY_VERSION:             "${GATEWAY_VERSION:-0.3.7}"
+      GATEWAY_VERSION:             "${GATEWAY_VERSION:-0.3.8}"
       # Attribution writes here and NEVER leaves the box: this image carries
       # no website bridge by default, so local reads pay nobody — the
       # Contributors chip is the only credit self-host produces.
@@ -440,7 +440,7 @@ services:
   # add qwen3_reranker_4b. Small hosts can stop it and set
   # KNOWLEDGE_RERANK_PROVIDER=none.
   rerank:
-    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.7}
+    image: ${RERANK_IMAGE:-ghcr.io/rgb-club/rerank-service:v0.3.8}
     container_name: chopchat-rerank
     restart: unless-stopped
     environment:
