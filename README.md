@@ -107,6 +107,17 @@ picker.
 - **LM Studio**: *Admin Settings → Connections → OpenAI API → +*, URL
   `http://host.docker.internal:1234/v1`, key empty.
 
+**Set the context length to 32k.** The knowledge excerpts, your project and the
+tools make long prompts. With a smaller context, such as Ollama's default of 4k,
+the excerpts are cut off without a warning and the model guesses.
+
+- **Ollama**: *Settings → Context length → 32k*, or set
+  `OLLAMA_CONTEXT_LENGTH=32768`, then restart Ollama.
+- **LM Studio**: set the context length to 32768 when you load the model.
+
+Pick a model that fits your graphics card with that context: `ollama ps` shows
+`100% GPU` when it does.
+
 On **Linux** the model server must listen beyond loopback or the container
 can't reach it: start Ollama with `OLLAMA_HOST=0.0.0.0`, turn on *Serve on
 Local Network* in LM Studio, and keep that port closed to your LAN in the
