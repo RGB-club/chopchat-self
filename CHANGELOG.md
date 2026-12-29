@@ -10,7 +10,7 @@ Image pins live in `compose.yaml` (overridable in `.env`); `.env.example`
 always matches the current release — after an update, diff your `.env`
 against it for new options.
 
-## [0.5.0] — UNRELEASED
+## [0.5.0] — 2026-12-29
 
 The chat and search work the hosted chat got since 9 December: a new model picker, EU
 models, faster knowledge searches (Open WebUI `chopchat-owui:v0.13.5-3`, relay
